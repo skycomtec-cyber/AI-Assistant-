@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-electron/
+build/
+*.tsbuildinfo
+.freebuff/
+.cloud-attachments/
+.env
+.env.*
+*.log

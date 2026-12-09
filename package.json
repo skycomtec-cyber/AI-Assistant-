@@ -1,0 +1,64 @@
+{
+  "name": "skycomtec-assistant",
+  "version": "0.1.0",
+  "description": "Skycomtec AI personal assistant - writing, productivity, coding, app automation. Local-first on Windows.",
+  "author": "Skycomtec",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "build": "tsc -b && bun run vite-clean && bun run vite-build && bun run win-unpacked-clean && bun run package-app && bun run update-yml && bun run win-unpacked-copy && bun run verify-build",
+    "vite-clean": "rm -rf dist/build-vite",
+    "vite-build": "bun run vite -- build",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "win-unpacked-clean": "rm -rf dist/win-unpacked && rm -rf dist/win-unpacked-build",
+    "package-app": "electron-builder",
+    "update-yml": "node scripts/write-update-yml.mjs",
+    "win-unpacked-copy": "rm -rf dist/win-unpacked && cp -R dist/win-unpacked-build/win-unpacked dist/win-unpacked",
+    "verify-build": "node scripts/verify-build.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "dompurify": "^3.1.7",
+    "lucide-react": "^0.460.0",
+    "marked": "^14.1.0",
+    "monaco-editor": "^0.52.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.0",
+    "@vitejs/plugin-react": "^4.3.3",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vitest": "2.1.9",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.skycomtec.assistant",
+    "productName": "Skycomtec Assistant",
+    "icon": "build/icon.png",
+    "directories": { "output": "dist/win-unpacked-build" },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "files": [
+      "dist/build-vite/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ]
+  }
+}
