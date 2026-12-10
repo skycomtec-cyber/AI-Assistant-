@@ -240,6 +240,24 @@ export default function ChatModule() {
     }
   };
 
+  /** Removes the old --convert flag, then restarts the server so it takes effect. */
+  const fixDictationScript = async () => {
+    setNotice({ tone: 'info', text: 'Fixing the dictation start script…' });
+    try {
+      const fixed = await window.sky.whisperFixStartScript();
+      if (!fixed.ok) { setNotice({ tone: 'error', text: fixed.message }); return; }
+      const started = await window.sky.whisperStartServer(settings.whisperUrl);
+      if (started.ok) {
+        setVoiceStatus('');
+        setNotice({ tone: 'info', text: `${fixed.message} The server is running again. Press “Send again” for the last recording, or press the mic.` });
+      } else {
+        setNotice({ tone: 'error', text: `${fixed.message} ${started.message}` });
+      }
+    } catch (e: any) {
+      setNotice({ tone: 'error', text: `Could not fix the start script: ${e?.message ?? e}` });
+    }
+  };
+
   const transcribe = async (blob: Blob) => {
     setVoiceStatus('Transcribing…');
     setFailedBlob(null);
@@ -274,18 +292,13 @@ export default function ChatModule() {
       setFailedBlob(blob);
       setVoiceStatus(`Transcription failed: ${e?.message ?? e}`);
       // An older start script asks for FFmpeg, which this PC cannot do. Say how
-      // to repair it instead of leaving the error alone.
-      if (/convert/i.test(String(e?.message ?? ''))) {
+      // to repair it instead of leaving the error alone. The server answers
+      // "FFmpeg conversion failed", which has no "convert" in it.
+      if (/convert|ffmpeg/i.test(String(e?.message ?? ''))) {
         setNotice({
           tone: 'error',
-          text: 'The dictation server still has the old --convert flag in its start script. Remove it, then start the server again.',
-          action: {
-            label: 'Fix start script',
-            run: async () => {
-              const r = await window.sky.whisperFixStartScript();
-              setNotice({ tone: r.ok ? 'info' : 'error', text: r.message + ' Press Start server in Settings to restart it.' });
-            },
-          },
+          text: 'The dictation server still has the old --convert flag in its start script. Press “Fix now” to remove it and start the server again.',
+          action: { label: 'Fix now', run: fixDictationScript },
         });
       }
     }
