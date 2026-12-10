@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-New-Item -ItemType Directory -Force -Path (Split-Path $Log), $TargetDir, "$TargetDir\bin", "$TargetDir\models", "$TargetDir\ffmpeg\bin" | Out-Null
+New-Item -ItemType Directory -Force -Path (Split-Path $Log), $TargetDir, "$TargetDir\bin", "$TargetDir\models" | Out-Null
 Start-Transcript -Path $Log -Force | Out-Null
 
 try {

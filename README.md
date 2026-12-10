@@ -54,8 +54,10 @@ models\   ggml-small.en.bin
 ```
 
 The app sends 16 kHz WAV audio, which whisper.cpp reads directly, so the server
-needs no FFmpeg and no `--convert`. A folder from an older setup may still hold
-`ffmpeg\`; it can be deleted.
+needs no FFmpeg and no `--convert`. This matters because the whisper.cpp builds
+on this PC fail on `--convert`: FFmpeg cannot find the file the server writes.
+Start the server without that flag and a dictation works. A folder from an older
+setup may still hold `ffmpeg\`; it can be deleted.
 
 1. Start the server with `start-whisper.cmd` in that folder, or press
    **Start server** in Settings. The Settings button starts the server with no
