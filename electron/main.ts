@@ -130,7 +130,21 @@ function createWindow() {
   });
 
   // Allow microphone capture for local dictation; deny everything else.
-  mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+  // Chromium checks the permission before it sends a request, so both hooks
+  // must allow the mic. With only the request hook, the check fails first and
+  // getUserMedia rejects without ever asking.
+  const ses = mainWindow.webContents.session;
+  ses.setPermissionCheckHandler((wc, permission, _origin, details) => {
+    if (permission !== 'media' || wc !== mainWindow?.webContents) return false;
+    // Windows can send the check with no media type; then it is the mic.
+    return !details?.mediaType || details.mediaType === 'audio';
+  });
+  ses.setPermissionRequestHandler((wc, permission, cb, details) => {
+    if (permission !== 'media' || wc !== mainWindow?.webContents) { cb(false); return; }
+    const types = 'mediaTypes' in details ? details.mediaTypes ?? [] : [];
+    // Windows can send the request with no types; allow that too, but never video.
+    cb(types.length === 0 || (types.length === 1 && types[0] === 'audio'));
+  });
 
   // One policy for the window. The app talks to the AI over https and loads
   // Monaco workers from its own bundle, so nothing else may load or run.

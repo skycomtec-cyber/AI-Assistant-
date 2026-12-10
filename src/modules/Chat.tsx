@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Mic, Paperclip, Square } from 'lucide-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { DEFAULT_CONTEXT_TOKENS, useSettings } from '../store';
@@ -237,7 +238,12 @@ export default function ChatModule() {
         blob.type || 'audio/webm',
       );
       if (!r.ok) throw new Error(r.message);
-      setInput((prev) => (prev ? prev + ' ' : '') + r.text.trim());
+      const said = r.text.trim();
+      if (!said) {
+        setVoiceStatus('No speech was heard. Try again and speak a little louder.');
+        return;
+      }
+      setInput((prev) => (prev ? prev + ' ' : '') + said);
       setVoiceStatus('');
     } catch (e: any) {
       setVoiceStatus(`Transcription failed: ${e?.message ?? e}. Check the local Whisper URL in Settings.`);
@@ -260,7 +266,8 @@ export default function ChatModule() {
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (!blob.size) { setVoiceStatus('No audio was captured.'); return; }
+        console.log(`[dictation] recorded ${blob.size} bytes, type ${blob.type}`);
+        if (!blob.size) { setVoiceStatus('No audio was captured. Check the mic in Settings.'); return; }
         await transcribe(blob);
       };
       recorderRef.current = recorder;
@@ -268,6 +275,7 @@ export default function ChatModule() {
       setRecording(true);
       setVoiceStatus('Recording… click the mic again to stop.');
     } catch (e: any) {
+      console.error('[dictation] microphone unavailable:', e?.name, e?.message);
       setVoiceStatus(`Microphone unavailable: ${e?.message ?? e}`);
     }
   };
@@ -802,8 +810,8 @@ export default function ChatModule() {
           </div>
         )}
         <div className="chatinput">
-          <button className="btn" onClick={attachImage} title="Attach image" aria-label="Attach image" style={{ alignSelf: 'flex-end' }}>📎</button>
-          <button className={`btn ${recording ? 'danger' : ''}`} onClick={toggleRecording} title={recording ? 'Stop and transcribe' : 'Dictate'} aria-label={recording ? 'Stop dictation' : 'Dictate'} style={{ alignSelf: 'flex-end' }}>{recording ? '⏹' : '🎤'}</button>
+          <button className="btn" onClick={attachImage} title="Attach image" aria-label="Attach image" style={{ alignSelf: 'flex-end', display: 'flex', alignItems: 'center', gap: 6 }}><Paperclip size={14} /> Attach</button>
+          <button className={`btn ${recording ? 'danger' : ''}`} onClick={toggleRecording} title={recording ? 'Stop and transcribe' : 'Dictate'} aria-label={recording ? 'Stop dictation' : 'Dictate'} style={{ alignSelf: 'flex-end', display: 'flex', alignItems: 'center', gap: 6 }}>{recording ? <><Square size={14} /> Stop</> : <><Mic size={14} /> Dictate</>}</button>
           <textarea className="input" value={input} onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
             placeholder="Message… (Enter to send, Shift+Enter newline)" />

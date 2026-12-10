@@ -25,6 +25,19 @@ function silentWav(seconds = 0.5, rate = 16000): Buffer {
   return buf;
 }
 
+/**
+ * Whisper writes a marker when it hears no speech, for example "[BLANK_AUDIO]"
+ * or "(silence)". Drop those markers, so a dictation never types them.
+ */
+const NON_SPEECH = /^[\s*_\-.]*(blank[_ ]audio|silence|quiet|music|applause|laughter|laughs|inaudible|no speech|background noise|noise|static|wind|instrumental|sound effect)[\s*_\-.]*$/i;
+function cleanTranscript(text: string): string {
+  const kept = text.replace(/\[[^\]\n]*\]|\([^)\n]*\)/g, (whole) => {
+    const inner = whole.slice(1, -1);
+    return NON_SPEECH.test(inner) || !/[a-z0-9]/i.test(inner) ? ' ' : whole;
+  });
+  return kept.replace(/\s+/g, ' ').trim();
+}
+
 /** Posts one audio clip to the OpenAI-compatible Whisper endpoint. */
 async function whisperRequest(opts: {
   baseUrl: string;
@@ -65,7 +78,7 @@ async function whisperRequest(opts: {
     }
     let text = '';
     try { text = String(JSON.parse(body).text ?? '').trim(); } catch { text = body.trim(); }
-    return { ok: true, text, message: 'The server answered.' };
+    return { ok: true, text: cleanTranscript(text), message: 'The server answered.' };
   } catch (e: any) {
     if (e?.name === 'TimeoutError') return { ok: false, text: '', message: 'No answer within 60 seconds. Is the server running?' };
     return { ok: false, text: '', message: e?.message ?? String(e) };
