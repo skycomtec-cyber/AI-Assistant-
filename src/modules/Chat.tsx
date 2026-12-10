@@ -7,6 +7,7 @@ import { ChatMessage, Source, streamChatWithTools, readTextToolCall, looksLikeTe
 import { classifyThrownError } from '../lib/aiError';
 import { hasImagePart, msgText, trimHistory, withoutImages, IMAGE_OMITTED_NOTE, estimateTokens, todayLine } from '../lib/chatHistory';
 import { modelCanViewImages, rememberModelVision } from '../lib/modelVision';
+import { blobToWav } from '../lib/wav';
 import { loadUsage, recordUsage, Usage } from '../lib/usage';
 import { forgetIndexedPrefixes, formatContext, retrieve } from '../lib/knowledge';
 import { discardStashed, insertRestored, loadStashed, stashChat } from '../lib/deletedChats';
@@ -245,15 +246,19 @@ export default function ChatModule() {
     try {
       // The main process sends the audio, the same way the two Tests in
       // Settings do, so a browser security rule cannot block chat alone.
-      const bytes = new Uint8Array(await blob.arrayBuffer());
+      // The server reads WAV directly, so the app converts the recording here.
+      let send = blob;
+      try { send = await blobToWav(blob); } catch { /* send the recording as it is */ }
+      const isWav = send.type === 'audio/wav';
+      const bytes = new Uint8Array(await send.arrayBuffer());
       const r = await window.sky.whisperTranscribe(
         settings.whisperUrl,
         settings.apiKey,
         settings.whisperModel || 'whisper-1',
         settings.whisperLanguage || 'auto',
         bytes,
-        'dictation.webm',
-        blob.type || 'audio/webm',
+        isWav ? 'dictation.wav' : 'dictation.webm',
+        send.type || 'audio/webm',
       );
       if (!r.ok) throw new Error(r.message);
       const said = r.text.trim();

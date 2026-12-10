@@ -1,5 +1,5 @@
 # Downloads the local Whisper server that Skycomtec Assistant dictates with:
-# whisper.cpp, a model and FFmpeg, into %USERPROFILE%\Skycomtec\whisper-server.
+# whisper.cpp and a model, into %USERPROFILE%\Skycomtec\whisper-server.
 # Run it again at any time; files that are already there are kept.
 param(
   [string]$TargetDir = (Join-Path $env:USERPROFILE 'Skycomtec\whisper-server'),
@@ -41,28 +41,15 @@ try {
     Invoke-WebRequest -Uri "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$Model.bin" -OutFile $modelFile -UseBasicParsing
   }
 
-  # 3. FFmpeg, so the server can read the WebM audio that the app records.
-  if (-not (Test-Path "$TargetDir\ffmpeg\bin\ffmpeg.exe")) {
-    Write-Host 'Downloading FFmpeg'
-    $ffZip = Join-Path $env:TEMP 'ffmpeg-win64.zip'
-    $ffDir = Join-Path $env:TEMP 'ffmpeg-win64'
-    Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip' -OutFile $ffZip -UseBasicParsing
-    if (Test-Path $ffDir) { Remove-Item -Recurse -Force $ffDir }
-    Expand-Archive -Path $ffZip -DestinationPath $ffDir -Force
-    $ff = Get-ChildItem -Path $ffDir -Recurse -Filter ffmpeg.exe | Select-Object -First 1
-    if (-not $ff) { throw 'ffmpeg.exe was not in the download.' }
-    Copy-Item -Path "$($ff.DirectoryName)\*" -Destination "$TargetDir\ffmpeg\bin" -Force
-  }
-
-  # 4. The start scripts, the same three files the README describes.
+  # 3. The start scripts, the same three files the README describes. The app
+  #    sends WAV, so the server needs no --convert step and no FFmpeg.
   $start = @'
 @echo off
 rem Starts the local Whisper server that the Skycomtec Assistant dictation uses.
 rem Keep this window open while you dictate. Close it to stop the server.
 setlocal
 set HERE=%~dp0
-set PATH=%HERE%ffmpeg\bin;%PATH%
-"%HERE%bin\whisper-server.exe" -m "%HERE%models\ggml-small.en.bin" --host 127.0.0.1 --port 8080 --inference-path /v1/audio/transcriptions --convert
+"%HERE%bin\whisper-server.exe" -m "%HERE%models\ggml-small.en.bin" --host 127.0.0.1 --port 8080 --inference-path /v1/audio/transcriptions
 '@
   # The start script names the exact model file that was downloaded.
   $start = $start -replace 'ggml-small\.en\.bin', "ggml-$Model.bin"

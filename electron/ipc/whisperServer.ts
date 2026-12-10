@@ -110,8 +110,8 @@ export function registerWhisperServerIpc(): void {
     };
   });
 
-  // One step: run the setup script, which downloads the server, a model and
-  // FFmpeg into the server folder and writes the start scripts.
+  // One step: run the setup script, which downloads the server and a model
+  // into the server folder and writes the start scripts.
   ipcMain.handle('whisper:setup', async () => {
     if (!isWindows) return { ok: false, message: 'Setup is only for Windows.' };
     if (setupRunning) return { ok: false, message: 'Setup is already running.' };
@@ -136,7 +136,7 @@ export function registerWhisperServerIpc(): void {
           if (/Setup finished|Setup failed/i.test(text)) { setupRunning = false; clearInterval(timer); }
         } catch { /* not written yet */ }
       }, 2000);
-      return { ok: true, message: 'Setup started. It downloads about 750 MB, so it takes a few minutes. The log is at ' + log };
+      return { ok: true, message: 'Setup started. It downloads about 500 MB, so it takes a few minutes. The log is at ' + log };
     } catch (e: any) {
       return { ok: false, message: `Could not start setup: ${e?.message ?? e}` };
     }

@@ -51,20 +51,19 @@ The files live in `%USERPROFILE%\Skycomtec\whisper-server`:
 ```
 bin\      whisper-server.exe and its DLLs
 models\   ggml-small.en.bin
-ffmpeg\   bin\ffmpeg.exe
 ```
 
-FFmpeg is needed for `--convert`: the app sends WebM audio and the server must
-convert it to WAV before it can read it.
+The app sends 16 kHz WAV audio, which whisper.cpp reads directly, so the server
+needs no FFmpeg and no `--convert`. A folder from an older setup may still hold
+`ffmpeg\`; it can be deleted.
 
 1. Start the server with `start-whisper.cmd` in that folder, or press
    **Start server** in Settings. The Settings button starts the server with no
-   window and waits until it answers. `start-whisper.cmd` sets the FFmpeg path
-   and runs:
+   window and waits until it answers. `start-whisper.cmd` runs:
 
    ```bash
    whisper-server.exe -m models\ggml-small.en.bin --host 127.0.0.1 \
-     --port 8080 --inference-path /v1/audio/transcriptions --convert
+     --port 8080 --inference-path /v1/audio/transcriptions
    ```
 
 2. In Settings → Voice dictation, set the URL to `http://127.0.0.1:8080/v1`
@@ -82,8 +81,8 @@ Windows needs administrator rights for a logon task, so a registry entry is
 used. It shows no window. The server output goes to `whisper-server.log` in the
 same folder. To stop the server, end `whisper-server.exe` in Task Manager.
 
-**Set up server…** downloads whisper.cpp, the model and FFmpeg into the folder
-and writes the three start scripts. It uses about 750 MB and needs a few
+**Set up server…** downloads whisper.cpp and the model into the folder
+and writes the three start scripts. It uses about 500 MB and needs a few
 minutes. The log is `%USERPROFILE%\Skycomtec\logs\whisper-setup.log`.
 
 ### Dictation in the app

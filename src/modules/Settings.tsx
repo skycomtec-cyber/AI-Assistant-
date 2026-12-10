@@ -4,6 +4,7 @@ import { loadUsage, resetUsage, Usage } from '../lib/usage';
 import { KnowledgeIndex, buildIndex, indexSummary, loadIndex } from '../lib/knowledge';
 import { canSpeak, findVoice, listVoices, stopSpeech } from '../lib/speech';
 import { OLLAMA_PRESET } from '../lib/ai';
+import { blobToWav } from '../lib/wav';
 
 type Backup = { name: string; path: string; files: number | null; createdAt: string | null };
 
@@ -140,7 +141,7 @@ export default function SettingsModule() {
   };
 
   const setupWhisper = async () => {
-    if (!confirm('Download the dictation server, a model and FFmpeg into your Skycomtec folder? This uses about 750 MB and takes a few minutes.')) return;
+    if (!confirm('Download the dictation server and a model into your Skycomtec folder? This uses about 500 MB and takes a few minutes.')) return;
     setSetupMsg('Starting setup…');
     const r = await window.sky.whisperSetup();
     setSetupMsg(r.message);
@@ -179,10 +180,14 @@ export default function SettingsModule() {
       const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
       if (!blob.size) throw new Error('The microphone captured no sound.');
       setMicStatus('Sending the recording to the server…');
-      const bytes = new Uint8Array(await blob.arrayBuffer());
+      // The server reads WAV directly, so the app converts the recording here.
+      let send = blob;
+      try { send = await blobToWav(blob); } catch { /* send the recording as it is */ }
+      const isWav = send.type === 'audio/wav';
+      const bytes = new Uint8Array(await send.arrayBuffer());
       const r = await window.sky.whisperTranscribe(
         s.whisperUrl, apiKey, s.whisperModel || 'whisper-1', s.whisperLanguage || 'auto',
-        bytes, 'mic-test.webm', blob.type || 'audio/webm',
+        bytes, isWav ? 'mic-test.wav' : 'mic-test.webm', send.type || 'audio/webm',
       );
       if (!r.ok) throw new Error(r.message);
       const transcript = r.text.trim();
