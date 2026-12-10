@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSettings } from './store';
 import { MessageSquare, Notebook, Calendar, Code2, Zap, Settings, ListTodo, Search, Sparkles } from 'lucide-react';
 import { startReminders } from './lib/reminders';
@@ -43,6 +43,8 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [hitIndex, setHitIndex] = useState(0);
+  const searchBtnRef = useRef<HTMLButtonElement>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickText, setQuickText] = useState('');
   const backgroundPath = useSettings((s) => s.backgroundPath);
@@ -95,6 +97,7 @@ export default function App() {
         } catch { return []; }
       }));
       setResults(lists.flat().slice(0, 30));
+      setHitIndex(0);
       setSearching(false);
     }, 250);
     return () => clearTimeout(t);
@@ -104,6 +107,26 @@ export default function App() {
     setView(h.module);
     setPaletteOpen(false);
     setQuery('');
+    searchBtnRef.current?.focus();
+  };
+
+  const closePalette = () => {
+    setPaletteOpen(false);
+    searchBtnRef.current?.focus();
+  };
+
+  /** Arrow keys move through the hits; Enter opens the chosen one. */
+  const onPaletteKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' && results.length) {
+      e.preventDefault();
+      setHitIndex((i) => (i + 1) % results.length);
+    } else if (e.key === 'ArrowUp' && results.length) {
+      e.preventDefault();
+      setHitIndex((i) => (i - 1 + results.length) % results.length);
+    } else if (e.key === 'Enter' && results[hitIndex]) {
+      e.preventDefault();
+      openHit(results[hitIndex]);
+    }
   };
 
   const saveQuickNote = async () => {
@@ -136,7 +159,7 @@ export default function App() {
         <header className="header">
           <h1>{NAV.find((n) => n.id === view)?.label}</h1>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn" onClick={() => setPaletteOpen(true)}><Search size={13} /> Search <span className="kbd">Ctrl+K</span></button>
+            <button ref={searchBtnRef} className="btn" onClick={() => setPaletteOpen(true)}><Search size={13} /> Search <span className="kbd">Ctrl+K</span></button>
             <span className="badge">Skycomtec</span>
           </div>
         </header>
@@ -154,22 +177,26 @@ export default function App() {
         </div>
       </main>
       {paletteOpen && (
-        <div className="palette-backdrop" onClick={() => setPaletteOpen(false)}>
+        <div className="palette-backdrop" onClick={closePalette}>
           <div className="palette" role="dialog" aria-modal="true" aria-label="Search" onClick={(e) => e.stopPropagation()}>
             <input
               autoFocus
               className="input"
               aria-label="Search notes, scripts, chats and calendar"
+              aria-controls="palette-results"
+              aria-activedescendant={results[hitIndex] ? `palette-hit-${hitIndex}` : undefined}
               placeholder="Search notes, scripts, chats, calendar…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onPaletteKey}
             />
-            <div className="palette-results">
+            <div className="palette-results" id="palette-results" role="listbox">
               {searching && <div className="muted" style={{ padding: 10 }}>Searching…</div>}
               {!searching && query.trim() && results.length === 0 && <div className="muted" style={{ padding: 10 }}>No matches</div>}
               {results.map((h, i) => (
-                <div key={i} className="palette-hit" role="button" tabIndex={0} onClick={() => openHit(h)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHit(h); } }}>
+                <div key={i} id={`palette-hit-${i}`} className="palette-hit" role="option" aria-selected={i === hitIndex}
+                  tabIndex={-1} onClick={() => openHit(h)} onMouseEnter={() => setHitIndex(i)}
+                  style={i === hitIndex ? { background: 'rgba(255,255,255,0.07)' } : undefined}>
                   <div className="row" style={{ justifyContent: 'space-between' }}>
                     <strong>{h.path}</strong>
                     <span className="badge">{h.label}</span>

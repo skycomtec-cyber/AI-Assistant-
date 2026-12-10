@@ -12,6 +12,8 @@ export type Settings = {
   embedModel: string;
   whisperUrl: string;
   whisperModel: string;
+  /** Microphone to record from; '' means the Windows default. */
+  micDeviceId: string;
   /** auto = infer from the model name / learned rejections, on/off = manual. */
   visionMode: VisionMode;
   /** Token budget for one request; older messages are trimmed above this. */
@@ -31,6 +33,7 @@ const DEFAULTS: Settings = {
   embedModel: 'nomic-embed-text',
   whisperUrl: 'http://127.0.0.1:8080/v1',
   whisperModel: 'whisper-1',
+  micDeviceId: '',
   visionMode: 'auto',
   contextTokens: DEFAULT_CONTEXT_TOKENS,
   speechVoice: '',
@@ -52,6 +55,7 @@ export const useSettings = create<Settings & { set: (p: Partial<Settings>) => vo
       embedModel: next.embedModel,
       whisperUrl: next.whisperUrl,
       whisperModel: next.whisperModel,
+      micDeviceId: next.micDeviceId,
       visionMode: next.visionMode,
       contextTokens: next.contextTokens,
       speechVoice: next.speechVoice,

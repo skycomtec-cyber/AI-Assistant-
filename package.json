@@ -7,14 +7,14 @@
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "build": "tsc -b && bun run vite-clean && bun run vite-build && bun run win-unpacked-clean && bun run package-app && bun run update-yml && bun run win-unpacked-copy && bun run verify-build",
-    "vite-clean": "rm -rf dist/build-vite",
+    "vite-clean": "node -e \"fs.rmSync('dist/build-vite',{recursive:true,force:true})\"",
     "vite-build": "bun run vite -- build",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "win-unpacked-clean": "rm -rf dist/win-unpacked && rm -rf dist/win-unpacked-build",
+    "win-unpacked-clean": "node -e \"fs.rmSync('dist/win-unpacked',{recursive:true,force:true});fs.rmSync('dist/win-unpacked-build',{recursive:true,force:true})\"",
     "package-app": "electron-builder",
     "update-yml": "node scripts/write-update-yml.mjs",
-    "win-unpacked-copy": "rm -rf dist/win-unpacked && cp -R dist/win-unpacked-build/win-unpacked dist/win-unpacked",
+    "win-unpacked-copy": "node scripts/copy-unpacked.mjs",
     "verify-build": "node scripts/verify-build.mjs",
     "preview": "vite preview"
   },

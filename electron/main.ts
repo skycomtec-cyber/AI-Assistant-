@@ -9,6 +9,8 @@ import { verifyBackup, writeManifest } from './backup';
 import { clearAllChats } from './clearChats';
 import { restoreBackup } from './restoreBackup';
 import { searchWeb } from './webSearch';
+import { str } from './text';
+import { registerWhisperIpc } from './ipc/whisper';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -31,8 +33,6 @@ function safeResolve(relPath: string): string | null {
 }
 
 // IPC argument validation: reject unexpected types and oversized payloads.
-const str = (v: unknown, max = 4096): string | null =>
-  typeof v === 'string' && v.length <= max ? v : null;
 const SECRET_NAME = /^[A-Za-z0-9:_-]{1,128}$/;
 const EXPORT_EXT = /\.(json|md|txt)$/i;
 
@@ -123,12 +123,23 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      // The preload only uses the bridge and IPC, so the window can run
+      // sandboxed: a bad reply cannot reach Node or the disk on its own.
+      sandbox: true,
     },
   });
 
   // Allow microphone capture for local dictation; deny everything else.
   mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+
+  // One policy for the window. The app talks to the AI over https and loads
+  // Monaco workers from its own bundle, so nothing else may load or run.
+  const csp = isDev
+    ? "default-src 'self' http://localhost:5173; script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: ws://localhost:5173 http://localhost:5173 http://127.0.0.1:* http://localhost:*; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'"
+    : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'";
+  mainWindow.webContents.session.webRequest.onHeadersReceived((details, cb) => {
+    cb({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } });
+  });
 
   // A link in a reply opens in the user's browser: the window itself never
   // leaves the assistant, so there is always a way back to the chat.
@@ -1022,91 +1033,8 @@ ipcMain.handle('ai:test', async (_e, baseUrl: string, apiKey: string, model: str
   }
 });
 
-/** Half a second of silence as a WAV file, to test a speech server with. */
-function silentWav(seconds = 0.5, rate = 16000): Buffer {
-  const samples = Math.round(seconds * rate);
-  const dataSize = samples * 2;
-  const buf = Buffer.alloc(44 + dataSize);
-  buf.write('RIFF', 0, 'ascii');
-  buf.writeUInt32LE(36 + dataSize, 4);
-  buf.write('WAVE', 8, 'ascii');
-  buf.write('fmt ', 12, 'ascii');
-  buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20);
-  buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(rate, 24);
-  buf.writeUInt32LE(rate * 2, 28);
-  buf.writeUInt16LE(2, 32);
-  buf.writeUInt16LE(16, 34);
-  buf.write('data', 36, 'ascii');
-  buf.writeUInt32LE(dataSize, 40);
-  return buf;
-}
-
-/**
- * Posts one audio clip to the OpenAI-compatible Whisper endpoint. Every
- * dictation check and every chat recording goes through here, so the main
- * process sends the request and no browser security rule can block it.
- */
-async function whisperRequest(opts: {
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-  audio: Uint8Array;
-  filename: string;
-  mime: string;
-}): Promise<{ ok: boolean; text: string; message: string }> {
-  const base = str(opts.baseUrl, 2048)?.trim();
-  if (!base) return { ok: false, text: '', message: 'Set the transcription base URL first.' };
-  let url: URL;
-  try { url = new URL(base.replace(/\/$/, '') + '/audio/transcriptions'); } catch {
-    return { ok: false, text: '', message: 'That is not a valid URL.' };
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return { ok: false, text: '', message: 'Only http and https URLs are allowed.' };
-  }
-  if (!opts.audio || !opts.audio.length) return { ok: false, text: '', message: 'No audio was captured.' };
-  const key = typeof opts.apiKey === 'string' ? opts.apiKey.slice(0, 4096) : '';
-  try {
-    const form = new FormData();
-    form.append('file', new Blob([opts.audio], { type: opts.mime || 'audio/webm' }), opts.filename || 'audio.webm');
-    form.append('model', str(opts.model, 200)?.trim() || 'whisper-1');
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: key ? { Authorization: `Bearer ${key}` } : {},
-      body: form,
-      signal: AbortSignal.timeout(60000),
-    });
-    const body = await res.text();
-    if (!res.ok) return { ok: false, text: '', message: `HTTP ${res.status}: ${body.slice(0, 300)}` };
-    let text = '';
-    try { text = String(JSON.parse(body).text ?? '').trim(); } catch { text = body.trim(); }
-    return { ok: true, text, message: 'The server answered.' };
-  } catch (e: any) {
-    if (e?.name === 'TimeoutError') return { ok: false, text: '', message: 'No answer within 60 seconds. Is the server running?' };
-    return { ok: false, text: '', message: e?.message ?? String(e) };
-  }
-}
-
-// A tiny silent clip on the same path, to check the server alone.
-ipcMain.handle('whisper:test', async (_e, baseUrl: string, apiKey: string, model: string) => {
-  const r = await whisperRequest({ baseUrl, apiKey, model, audio: silentWav(), filename: 'test.wav', mime: 'audio/wav' });
-  return { ok: r.ok, message: r.ok ? 'The server answered. Dictation should work.' : r.message };
-});
-
-// A recording from the mic, turned into text by the same path as chat.
-ipcMain.handle('whisper:transcribe', async (
-  _e,
-  baseUrl: string,
-  apiKey: string,
-  model: string,
-  audio: Uint8Array,
-  filename: string,
-  mime: string,
-) => {
-  const bytes = audio instanceof Uint8Array ? audio : new Uint8Array();
-  return whisperRequest({ baseUrl, apiKey, model, audio: bytes, filename, mime });
-});
+// ---------- Whisper dictation (see ./ipc/whisper) ----------
+registerWhisperIpc();
 
 // ---------- Web fetch for the agent (explicit, size-bounded) ----------
 ipcMain.handle('web:fetch', async (_e, url: string) => {
@@ -1139,6 +1067,9 @@ ipcMain.handle('clipboard:read', () => clipboard.readText().slice(0, 20000));
 // settings/update.json or baked into app-update.yml by a deliberate build;
 // anything else counts as "not configured" instead of a server that fails.
 const PLACEHOLDER_FEED_HOST = 'updates.skycomtec.example';
+// The installer and latest.yml sit in the newest GitHub release, so an
+// installed copy updates itself without a separate update server.
+const DEFAULT_UPDATE_FEED = 'https://github.com/skycomtec-cyber/AI-Assistant-/releases/latest/download';
 const NO_FEED_MESSAGE =
   'No update feed is set, so update checks are off. In Settings → Updates, enter the HTTPS address of the folder that holds latest.yml and the installer.';
 
@@ -1159,8 +1090,10 @@ function cleanFeed(raw: unknown): string | null {
 function readFeedUrl(): string | null {
   try {
     const j = JSON.parse(fs.readFileSync(updateFeedFile(), 'utf8'));
-    return cleanFeed(j.url);
-  } catch { return null; }
+    const saved = cleanFeed(j.url);
+    if (saved) return saved;
+  } catch { /* no saved feed */ }
+  return DEFAULT_UPDATE_FEED;
 }
 
 // electron-updater throws transport errors raw; people need to know what to fix.

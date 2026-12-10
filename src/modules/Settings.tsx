@@ -34,6 +34,7 @@ export default function SettingsModule() {
   const [whisperBusy, setWhisperBusy] = useState(false);
   const [micStatus, setMicStatus] = useState('');
   const [micBusy, setMicBusy] = useState(false);
+  const [mics, setMics] = useState<{ id: string; label: string }[]>([]);
 
   const refreshInfo = () => { window.sky.appInfo().then(setInfo).catch(() => setInfo(null)); };
 
@@ -84,6 +85,21 @@ export default function SettingsModule() {
     return () => window.removeEventListener('sky-knowledge-updated', refresh);
   }, []);
 
+  // Microphone names only appear after permission is granted once, so the list
+  // is read again on every device change.
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        setMics(all.filter((d) => d.kind === 'audioinput')
+          .map((d, i) => ({ id: d.deviceId, label: d.label || `Microphone ${i + 1}` })));
+      } catch { setMics([]); }
+    };
+    load();
+    navigator.mediaDevices?.addEventListener('devicechange', load);
+    return () => navigator.mediaDevices?.removeEventListener('devicechange', load);
+  }, []);
+
   // The voices come from the PC and arrive asynchronously, so the list is read
   // again whenever Windows reports a change.
   useEffect(() => {
@@ -112,7 +128,9 @@ export default function SettingsModule() {
     let stream: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This window cannot record audio.');
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: s.micDeviceId ? { deviceId: { exact: s.micDeviceId } } : true,
+      });
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -329,6 +347,15 @@ export default function SettingsModule() {
             <span className="muted">Whisper model</span>
             <input className="input" value={s.whisperModel} onChange={(e) => s.set({ whisperModel: e.target.value })} />
           </label>
+          <label className="col" style={{ gridColumn: '1 / -1' }}>
+            <span className="muted">Microphone</span>
+            <select className="input" value={s.micDeviceId} onChange={(e) => s.set({ micDeviceId: e.target.value })}>
+              <option value="">Default microphone</option>
+              {mics.map((m) => (
+                <option key={m.id} value={m.id}>{m.label}</option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="row" style={{ gap: 8, marginTop: 10 }}>
           <button className="btn" onClick={testWhisper} disabled={whisperBusy}>{whisperBusy ? 'Testing…' : 'Test server'}</button>
@@ -420,11 +447,11 @@ export default function SettingsModule() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Updates</h3>
         <p className="muted">
-          Nothing is published for this app, so there is no update server until you give it one. Set the HTTPS address of a folder holding your
-          build's <span className="kbd">latest.yml</span> and installer. Until then the app says it has no feed instead of pretending to be current.
+          The app updates from the newest GitHub release of this project. Upload the installer and <span className="kbd">latest.yml</span> to a
+          release, and every installed copy can find it. To use another folder, set its public HTTPS address here; it must hold the same two files.
         </p>
         <div className="row" style={{ gap: 8 }}>
-          <input className="input" style={{ flex: 1 }} value={feedUrl} onChange={(e) => setFeedUrl(e.target.value)} placeholder="https://your-host/skycomtec-updates" />
+          <input className="input" style={{ flex: 1 }} value={feedUrl} onChange={(e) => setFeedUrl(e.target.value)} placeholder="https://github.com/skycomtec-cyber/AI-Assistant-/releases/latest/download" />
           <button className="btn" onClick={saveFeed}>Save feed</button>
         </div>
         <div className="muted" style={{ marginTop: 8 }}>

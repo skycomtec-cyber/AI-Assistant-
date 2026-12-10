@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { SkyApi } from './apiTypes';
 
-const api = {
+// The type makes the compiler check every method against the contract.
+const api: SkyApi = {
   dataRoot: () => ipcRenderer.invoke('fs:dataRoot'),
   appInfo: () => ipcRenderer.invoke('app:info'),
   confirmTool: (req: { kind: string; title: string; detail: string }) => ipcRenderer.invoke('perm:request', req),
@@ -67,9 +69,3 @@ const api = {
 };
 
 contextBridge.exposeInMainWorld('sky', api);
-
-declare global {
-  interface Window {
-    sky: typeof api;
-  }
-}

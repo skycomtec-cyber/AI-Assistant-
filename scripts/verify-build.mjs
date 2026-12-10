@@ -24,7 +24,12 @@ if (!fs.existsSync(indexPath)) {
   notes.push(`index.html references ${refs.length} asset(s), all present`);
 }
 
-if (!fs.existsSync(asarPath)) {
+// CI checks the renderer only: it does not build the Windows installer.
+const rendererOnly = process.argv.includes('--renderer-only');
+
+if (rendererOnly) {
+  notes.push('installer check skipped (--renderer-only)');
+} else if (!fs.existsSync(asarPath)) {
   problems.push('dist/win-unpacked/resources/app.asar is missing — nothing was packaged.');
 } else {
   const size = fs.statSync(asarPath).size;
