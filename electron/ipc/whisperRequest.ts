@@ -62,9 +62,10 @@ export async function whisperRequest(opts: {
     });
     const body = await res.text();
     if (!res.ok) {
-      // The common 400 is a server that cannot read WebM. Say the fix, not just the code.
+      // A script from an older setup still uses --convert, and that step fails
+      // on this PC. Say which button repairs it, not just the code.
       const hint = (res.status === 400 || res.status === 415)
-        ? ' If the server is whisper.cpp, start it with --convert and install FFmpeg: the app sends WebM audio.'
+        ? ' If the start script still uses --convert, press “Fix now” in Chat or “Fix start script” in Settings. The app sends WAV audio, so FFmpeg is not needed.'
         : '';
       return { ok: false, text: '', message: `HTTP ${res.status}: ${body.slice(0, 300)}${hint}` };
     }

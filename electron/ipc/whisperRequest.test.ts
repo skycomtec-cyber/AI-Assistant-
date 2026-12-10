@@ -51,11 +51,12 @@ describe('whisperRequest', () => {
     expect(lastBody).not.toContain('name="language"');
   });
 
-  it('explains the WebM problem on HTTP 400', async () => {
+  it('points to the fix button on HTTP 400', async () => {
     const r = await call(origin + '/fail400');
     expect(r.ok).toBe(false);
     expect(r.message).toContain('HTTP 400');
-    expect(r.message).toContain('--convert');
+    expect(r.message).toContain('Fix now');
+    expect(r.message).not.toMatch(/install FFmpeg/i);
   });
 
   it('rejects an empty address and a bad URL', async () => {
