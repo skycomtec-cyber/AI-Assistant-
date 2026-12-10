@@ -47,7 +47,8 @@
     "directories": { "output": "dist/win-unpacked-build" },
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "Skycomtec-Assistant-Setup-${version}.${ext}"
     },
     "files": [
       "dist/build-vite/**/*",

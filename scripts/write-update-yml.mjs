@@ -10,11 +10,28 @@ import path from 'node:path';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const outDir = path.join('dist', 'win-unpacked-build');
-const installerName = `${pkg.build?.productName ?? pkg.name} Setup ${pkg.version}.exe`;
+// The same name electron-builder used: its artifactName when one is set, else
+// its default "<product name> Setup <version>.exe". Spaces in a GitHub asset
+// name become dots, so a name with spaces makes latest.yml point at a 404.
+const template = pkg.build?.win?.artifactName;
+const installerName = template
+  ? template
+      .replace(/\$\{version\}/g, pkg.version)
+      .replace(/\$\{ext\}/g, 'exe')
+      .replace(/\$\{productName\}/g, pkg.build?.productName ?? pkg.name)
+  : `${pkg.build?.productName ?? pkg.name} Setup ${pkg.version}.exe`;
 const installerPath = path.join(outDir, installerName);
 
 if (!fs.existsSync(installerPath)) {
   console.error(`Update metadata not written: installer missing at ${installerPath}`);
+  process.exit(1);
+}
+if (/\s/.test(installerName)) {
+  console.error(
+    `Update metadata not written: "${installerName}" has spaces. ` +
+      'GitHub changes spaces in an asset name to dots, so the download would 404. ' +
+      'Set build.win.artifactName to a name without spaces.',
+  );
   process.exit(1);
 }
 
