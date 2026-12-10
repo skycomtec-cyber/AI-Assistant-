@@ -74,6 +74,8 @@ export type SkyApi = {
   whisperStartServer: (baseUrl: string) => Promise<{ ok: boolean; running: boolean; message: string }>;
   whisperSetLoginStart: (on: boolean) => Promise<{ ok: boolean; message: string }>;
   whisperSetup: () => Promise<{ ok: boolean; message: string }>;
+  dictationShortcut: () => Promise<string | null>;
+  onDictationToggle: (cb: () => void) => void;
   fetchUrl: (url: string) => Promise<{ ok: boolean; text: string; status?: number }>;
   searchWeb: (query: string, fresh?: boolean) => Promise<{
     ok: boolean;

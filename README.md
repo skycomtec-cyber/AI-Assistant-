@@ -86,6 +86,18 @@ same folder. To stop the server, end `whisper-server.exe` in Task Manager.
 and writes the three start scripts. It uses about 750 MB and needs a few
 minutes. The log is `%USERPROFILE%\Skycomtec\logs\whisper-setup.log`.
 
+### Dictation in the app
+
+- The mic button in chat records until you press **Stop**.
+- The shortcut `Ctrl+Alt+D` starts and stops a recording from any app. The
+  shortcut name can change if another app uses it; Settings shows the real one.
+- A recording stops by itself after 2 minutes.
+- The app checks the server before a recording starts, not after. If it does
+  not answer, the message offers **Start server**.
+- If the text does not arrive, the audio is kept. Press **Send again** to send
+  the same recording once more.
+- Settings → **Spoken language** fixes the language, or leaves it to the server.
+
 ## Checks
 
 ```bash

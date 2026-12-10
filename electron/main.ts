@@ -16,11 +16,18 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let quickCaptureShortcut: string | null = null;
+let dictationShortcut: string | null = null;
 const SHORTCUT_CANDIDATES = [
   'CommandOrControl+Alt+Space',
   'CommandOrControl+Shift+Space',
   'CommandOrControl+Alt+N',
   'Alt+Shift+N',
+];
+// Dictation works from any app: one press starts, the next press stops.
+const DICTATION_CANDIDATES = [
+  'CommandOrControl+Alt+D',
+  'CommandOrControl+Shift+D',
+  'Alt+Shift+D',
 ];
 
 function safeResolve(relPath: string): string | null {
@@ -208,7 +215,13 @@ function quickCapture() {
   mainWindow?.webContents.send('quick-capture');
 }
 
+function toggleDictation() {
+  showWindow();
+  mainWindow?.webContents.send('dictation:toggle');
+}
+
 ipcMain.handle('shortcut:get', () => quickCaptureShortcut);
+ipcMain.handle('shortcut:dictation', () => dictationShortcut);
 
 ipcMain.handle('notify:show', (_e, title: string, body: string) => {
   if (!Notification.isSupported()) return false;
@@ -257,7 +270,11 @@ app.whenReady().then(() => {
   for (const combo of SHORTCUT_CANDIDATES) {
     if (globalShortcut.register(combo, quickCapture)) { quickCaptureShortcut = combo; break; }
   }
+  for (const combo of DICTATION_CANDIDATES) {
+    if (globalShortcut.register(combo, toggleDictation)) { dictationShortcut = combo; break; }
+  }
   console.log(`[startup] quick-capture shortcut: ${quickCaptureShortcut ?? 'none available'}`);
+  console.log(`[startup] dictation shortcut: ${dictationShortcut ?? 'none available'}`);
   // One snapshot per session start, refreshed every six hours while it runs.
   // Both run in a utility process, so neither can hold up the window.
   startBackup('launch');

@@ -56,6 +56,8 @@ const api: SkyApi = {
   whisperStartServer: (baseUrl: string) => ipcRenderer.invoke('whisper:startServer', baseUrl),
   whisperSetLoginStart: (on: boolean) => ipcRenderer.invoke('whisper:setLoginStart', on),
   whisperSetup: () => ipcRenderer.invoke('whisper:setup'),
+  dictationShortcut: () => ipcRenderer.invoke('shortcut:dictation'),
+  onDictationToggle: (cb: () => void) => { ipcRenderer.on('dictation:toggle', () => cb()); },
   fetchUrl: (url: string) => ipcRenderer.invoke('web:fetch', url),
   searchWeb: (query: string, fresh?: boolean) => ipcRenderer.invoke('web:search', query, fresh),
   clipboardRead: () => ipcRenderer.invoke('clipboard:read'),

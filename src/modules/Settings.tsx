@@ -41,6 +41,7 @@ export default function SettingsModule() {
   const [loginBusy, setLoginBusy] = useState(false);
   const [serverMsg, setServerMsg] = useState('');
   const [setupMsg, setSetupMsg] = useState('');
+  const [dictShortcut, setDictShortcut] = useState<string | null>(null);
 
   const refreshInfo = () => { window.sky.appInfo().then(setInfo).catch(() => setInfo(null)); };
 
@@ -52,6 +53,7 @@ export default function SettingsModule() {
     loadIndex().then(setIndex);
     window.sky.backupList().then(setBackups);
     window.sky.quickCaptureShortcut().then((v) => setShortcut(v ? v.replace('CommandOrControl', 'Ctrl') : null));
+    window.sky.dictationShortcut().then((v) => setDictShortcut(v ? v.replace('CommandOrControl', 'Ctrl') : null));
     window.sky.read('settings/update.json').then((raw) => {
       if (!raw) return;
       try { setFeedUrl(JSON.parse(raw).url ?? ''); } catch { /* ignore */ }
@@ -433,6 +435,9 @@ export default function SettingsModule() {
           />
           <span>Start the server at every login (a Windows logon entry, so no console window is shown)</span>
         </label>
+        <p className="muted" style={{ margin: '8px 0 0' }}>
+          Dictation shortcut: {dictShortcut ?? 'none — another app is using the defaults'}. It starts and stops a recording from any app.
+        </p>
         <p className="muted" style={{ margin: '8px 0 0' }}>Test microphone records 3 seconds from this PC and sends it to the server, the same way chat does.</p>
         {whisperStatus && <div className="muted" style={{ marginTop: 8 }}>{whisperStatus}</div>}
         {micStatus && <div className="muted" style={{ marginTop: 8 }}>{micStatus}</div>}

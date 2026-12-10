@@ -93,6 +93,10 @@ export default function ChatModule() {
   const msgsEnd = useRef<HTMLDivElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The last recording that did not become text, so it can be sent again
+  // without asking the user to speak again.
+  const [failedBlob, setFailedBlob] = useState<Blob | null>(null);
 
   const active = convs.find((c) => c.id === activeId) || null;
 
@@ -237,6 +241,7 @@ export default function ChatModule() {
 
   const transcribe = async (blob: Blob) => {
     setVoiceStatus('Transcribing…');
+    setFailedBlob(null);
     try {
       // The main process sends the audio, the same way the two Tests in
       // Settings do, so a browser security rule cannot block chat alone.
@@ -253,21 +258,43 @@ export default function ChatModule() {
       if (!r.ok) throw new Error(r.message);
       const said = r.text.trim();
       if (!said) {
+        setFailedBlob(blob);
         setVoiceStatus('No speech was heard. Try again and speak a little louder.');
         return;
       }
       setInput((prev) => (prev ? prev + ' ' : '') + said);
       setVoiceStatus('');
     } catch (e: any) {
-      setVoiceStatus(`Transcription failed: ${e?.message ?? e}. Check the local Whisper URL in Settings.`);
+      // Keep the audio: a server that was busy must not cost the words.
+      setFailedBlob(blob);
+      setVoiceStatus(`Transcription failed: ${e?.message ?? e}`);
     }
   };
 
-  const toggleRecording = async () => {
-    if (recording) {
-      recorderRef.current?.stop();
-      return;
-    }
+  /** Check the server before the user speaks, not after. */
+  const serverIsReady = async (): Promise<boolean> => {
+    setVoiceStatus('Checking the dictation server…');
+    const check = await window.sky.whisperTest(settings.whisperUrl, settings.apiKey, settings.whisperModel || 'whisper-1');
+    if (check.ok) return true;
+    setVoiceStatus('');
+    setNotice({
+      tone: 'error',
+      text: `The dictation server did not answer. ${check.message}`,
+      action: {
+        label: 'Start server',
+        run: async () => {
+          setNotice({ tone: 'info', text: 'Starting the dictation server…' });
+          const r = await window.sky.whisperStartServer(settings.whisperUrl);
+          setNotice({ tone: r.ok ? 'info' : 'error', text: r.message });
+        },
+      },
+    });
+    return false;
+  };
+
+  const startRecording = async () => {
+    if (recording) return;
+    if (!(await serverIsReady())) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: settings.micDeviceId ? { deviceId: { exact: settings.micDeviceId } } : true,
@@ -276,6 +303,7 @@ export default function ChatModule() {
       chunksRef.current = [];
       recorder.ondataavailable = (e) => { if (e.data.size) chunksRef.current.push(e.data); };
       recorder.onstop = async () => {
+        clearTimeout(autoStopRef.current);
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
@@ -286,12 +314,27 @@ export default function ChatModule() {
       recorderRef.current = recorder;
       recorder.start();
       setRecording(true);
-      setVoiceStatus('Recording… click the mic again to stop.');
+      setVoiceStatus('Recording… press the mic or the dictation shortcut to stop. It stops by itself after 2 minutes.');
+      // A lost stop press must not record all day.
+      autoStopRef.current = setTimeout(() => recorderRef.current?.stop(), 120000);
     } catch (e: any) {
       console.error('[dictation] microphone unavailable:', e?.name, e?.message);
       setVoiceStatus(`Microphone unavailable: ${e?.message ?? e}`);
     }
   };
+
+  const toggleRecording = async () => {
+    if (recording) recorderRef.current?.stop();
+    else await startRecording();
+  };
+
+  // The global shortcut (Ctrl+Alt+D by default) works from any app: it brings
+  // the chat forward and starts or stops one recording.
+  const toggleRef = useRef<() => void>(() => {});
+  toggleRef.current = () => { void toggleRecording(); };
+  useEffect(() => {
+    window.sky.onDictationToggle(() => toggleRef.current());
+  }, []);
 
   /** Reads one reply out loud, or stops the reply already being read. */
   const toggleSpeak = (index: number, text: string) => {
@@ -859,7 +902,14 @@ export default function ChatModule() {
             <button className="btn" onClick={() => { setAttachment(null); setAttachName(''); }}>Remove</button>
           </div>
         )}
-        {voiceStatus && <div className="muted" style={{ padding: '0 10px 6px', fontSize: 12 }}>{voiceStatus}</div>}
+        {voiceStatus && (
+          <div className="row" style={{ padding: '0 10px 6px', gap: 8 }}>
+            <span className="muted" style={{ fontSize: 12, flex: 1 }}>{voiceStatus}</span>
+            {failedBlob && !recording && (
+              <button className="btn" style={{ padding: '1px 8px', fontSize: 11 }} onClick={() => transcribe(failedBlob)}>Send again</button>
+            )}
+          </div>
+        )}
         {notice && (
           <div className={`notice ${notice.tone}`} role="status">
             <span style={{ flex: 1 }}>{notice.text}</span>
