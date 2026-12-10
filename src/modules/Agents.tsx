@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useSettings } from '../store';
+import { ollamaRoot } from '../lib/ai';
 import { TOOLS } from '../lib/chatTools';
 import { AGENTS_FILE, Agent, loadAgents, newAgent, saveAgents, seedExampleAgent, setPendingAgent } from '../lib/agents';
 import { SKILLS_DIR, seedSkills, setPendingSkill } from '../lib/skills';
@@ -10,6 +12,10 @@ export default function AgentsModule({ onOpenChat }: { onOpenChat: () => void })
   const [skills, setSkills] = useState<Skill[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  const [models, setModels] = useState<string[]>([]);
+  const [modelsKnown, setModelsKnown] = useState(false);
+  const [modelStatus, setModelStatus] = useState('');
+  const settings = useSettings();
   const loaded = useRef(false);
 
   const agent = agents.find((a) => a.id === selected) ?? null;
@@ -37,6 +43,31 @@ export default function AgentsModule({ onOpenChat }: { onOpenChat: () => void })
   };
 
   useEffect(() => { void load(); void loadSkills(); }, []);
+
+  // The models this PC offers, so the agent's model can be picked from them and
+  // a name that is not installed is visible before a chat fails on it.
+  const detectModels = async () => {
+    setModelStatus('Checking the models on this PC…');
+    const r = await window.sky.aiModels(settings.baseUrl, settings.apiKey);
+    if (!r.ok) {
+      setModels([]);
+      setModelsKnown(false);
+      setModelStatus(`Could not list the models: ${r.message ?? 'unknown error'}`);
+      return;
+    }
+    setModels(r.models);
+    setModelsKnown(true);
+    setModelStatus(
+      r.models.length
+        ? `${r.models.length} model${r.models.length === 1 ? '' : 's'} found on this PC.`
+        : 'No models found on this PC. Pull one first.',
+    );
+  };
+
+  useEffect(() => { void detectModels(); }, [settings.baseUrl, settings.apiKey]);
+
+  /** A model name saved on the agent that this PC does not offer. */
+  const missingModel = (a: Agent) => a.model.trim() !== '' && modelsKnown && !models.includes(a.model.trim());
 
   // Save after a pause, so typing does not write the file on every key.
   useEffect(() => {
@@ -132,6 +163,9 @@ export default function AgentsModule({ onOpenChat }: { onOpenChat: () => void })
                   {a.model ? ` · ${a.model}` : ''}
                   {a.skill ? ` · from ${a.skill}` : ''}
                 </span>
+                {missingModel(a) && (
+                  <span style={{ color: 'var(--warn)', fontSize: 11 }}>⚠ {a.model.trim()} is not installed</span>
+                )}
               </span>
             </div>
           ))}
@@ -159,8 +193,29 @@ export default function AgentsModule({ onOpenChat }: { onOpenChat: () => void })
               onChange={(e) => patch(agent.id, { instructions: e.target.value })}
               placeholder="You are a support agent. Answer in short steps, and always cite the note you used."
             />
-            <label className="muted" style={{ marginTop: 10 }}>Model (empty uses the model in Settings)</label>
-            <input className="input" value={agent.model} onChange={(e) => patch(agent.id, { model: e.target.value })} placeholder="For example gpt-4o-mini" />
+            <div className="row" style={{ marginTop: 10, justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="muted">Model (empty uses the model in Settings)</label>
+              <button className="btn" style={{ padding: '1px 8px', fontSize: 11 }} onClick={() => void detectModels()}>Check models</button>
+            </div>
+            <input
+              className="input"
+              value={agent.model}
+              list="agent-model-list"
+              onChange={(e) => patch(agent.id, { model: e.target.value })}
+              placeholder="Pick a model on this PC, or leave empty"
+            />
+            <datalist id="agent-model-list">
+              {models.map((m) => <option key={m} value={m} />)}
+            </datalist>
+            {modelStatus && <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{modelStatus}</div>}
+            {missingModel(agent) && (
+              <div className="notice error" role="status" style={{ marginTop: 6 }}>
+                <span style={{ flex: 1 }}>
+                  “{agent.model.trim()}” is not installed on this PC, so a chat with this agent will fail. Pick a detected model.
+                  {ollamaRoot(settings.baseUrl) ? ` Or run: ollama pull ${agent.model.trim()}` : ''}
+                </span>
+              </div>
+            )}
 
             <div className="row" style={{ marginTop: 12, justifyContent: 'space-between' }}>
               <label className="muted">Tools this agent may call (none ticked means all)</label>
