@@ -1,6 +1,6 @@
 {
   "name": "skycomtec-assistant",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Skycomtec AI personal assistant - writing, productivity, coding, app automation. Local-first on Windows.",
   "author": "Skycomtec",
   "main": "dist-electron/main.js",
