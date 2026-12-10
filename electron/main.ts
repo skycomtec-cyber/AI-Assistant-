@@ -129,21 +129,17 @@ function createWindow() {
     },
   });
 
-  // Allow microphone capture for local dictation; deny everything else.
+  // Allow the microphone for dictation; deny everything else.
   // Chromium checks the permission before it sends a request, so both hooks
-  // must allow the mic. With only the request hook, the check fails first and
-  // getUserMedia rejects without ever asking.
+  // must say yes, or getUserMedia fails without a prompt.
   const ses = mainWindow.webContents.session;
-  ses.setPermissionCheckHandler((wc, permission, _origin, details) => {
-    if (permission !== 'media' || wc !== mainWindow?.webContents) return false;
-    // Windows can send the check with no media type; then it is the mic.
-    return !details?.mediaType || details.mediaType === 'audio';
-  });
+  const isMain = (wc: Electron.WebContents | null) => wc === mainWindow?.webContents;
+  // Windows sends audio with no media type, so only video is refused.
+  ses.setPermissionCheckHandler((wc, permission, _origin, details) =>
+    permission === 'media' && isMain(wc) && details.mediaType !== 'video');
   ses.setPermissionRequestHandler((wc, permission, cb, details) => {
-    if (permission !== 'media' || wc !== mainWindow?.webContents) { cb(false); return; }
     const types = 'mediaTypes' in details ? details.mediaTypes ?? [] : [];
-    // Windows can send the request with no types; allow that too, but never video.
-    cb(types.length === 0 || (types.length === 1 && types[0] === 'audio'));
+    cb(permission === 'media' && isMain(wc) && !types.includes('video'));
   });
 
   // One policy for the window. The app talks to the AI over https and loads

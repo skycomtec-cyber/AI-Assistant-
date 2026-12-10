@@ -26,16 +26,12 @@ function silentWav(seconds = 0.5, rate = 16000): Buffer {
 }
 
 /**
- * Whisper writes a marker when it hears no speech, for example "[BLANK_AUDIO]"
- * or "(silence)". Drop those markers, so a dictation never types them.
+ * Whisper writes a marker, such as "[BLANK_AUDIO]" or "[MUSIC]", when it hears
+ * no speech. Drop those markers, so a dictation never types them.
  */
-const NON_SPEECH = /^[\s*_\-.]*(blank[_ ]audio|silence|quiet|music|applause|laughter|laughs|inaudible|no speech|background noise|noise|static|wind|instrumental|sound effect)[\s*_\-.]*$/i;
+const NON_SPEECH = /\[\s*(blank_audio|silence|music|noise|applause|laughter|inaudible|no\s+speech|sound\s+effect)\s*\]/gi;
 function cleanTranscript(text: string): string {
-  const kept = text.replace(/\[[^\]\n]*\]|\([^)\n]*\)/g, (whole) => {
-    const inner = whole.slice(1, -1);
-    return NON_SPEECH.test(inner) || !/[a-z0-9]/i.test(inner) ? ' ' : whole;
-  });
-  return kept.replace(/\s+/g, ' ').trim();
+  return text.replace(NON_SPEECH, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Posts one audio clip to the OpenAI-compatible Whisper endpoint. */

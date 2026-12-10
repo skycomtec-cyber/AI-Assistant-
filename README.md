@@ -42,25 +42,42 @@ with Settings → Updates → Save feed. That folder must be public and hold
 
 ## Voice dictation
 
-The app sends audio to an OpenAI-compatible Whisper server on this PC.
+The app sends audio to an OpenAI-compatible Whisper server on this PC. The
+server is [whisper.cpp](https://github.com/ggerganov/whisper.cpp) with the
+`small.en` model. That model hears English only.
 
-1. Install [whisper.cpp](https://github.com/ggerganov/whisper.cpp) and FFmpeg.
-2. Start the server:
+The files live in `%USERPROFILE%\Skycomtec\whisper-server`:
+
+```
+bin\      whisper-server.exe and its DLLs
+models\   ggml-small.en.bin
+ffmpeg\   bin\ffmpeg.exe
+```
+
+FFmpeg is needed for `--convert`: the app sends WebM audio and the server must
+convert it to WAV before it can read it.
+
+1. Start the server with `start-whisper.cmd` in that folder. Keep the window
+   open while you dictate. `start-whisper.cmd` sets the FFmpeg path and runs:
 
    ```bash
-   whisper-server -m models/ggml-base.en.bin --host 127.0.0.1 --port 8080 \
-     --inference-path /v1/audio/transcriptions --convert
+   whisper-server.exe -m models\ggml-small.en.bin --host 127.0.0.1 \
+     --port 8080 --inference-path /v1/audio/transcriptions --convert
    ```
 
-   `--convert` needs FFmpeg. The app sends WebM audio, so without it the
-   server answers with an error.
-3. In Settings → Voice dictation, set the URL to `http://127.0.0.1:8080/v1`
+2. In Settings → Voice dictation, set the URL to `http://127.0.0.1:8080/v1`
    and the model to `whisper-1`.
-4. Press **Test server**, then **Test microphone**. Test microphone records
+3. Press **Test server**, then **Test microphone**. Test microphone records
    3 seconds and shows the text the server made.
 
 Chat dictation, Test server and Test microphone all send audio through the
 main process, so they give the same answer.
+
+The shortcut **Whisper Server** in the Windows Startup folder starts the server
+at login with no window. It runs `start-whisper-at-login.vbs`, which calls
+`start-whisper-hidden.cmd`. The server output goes to `whisper-server.log` in
+the same folder. To stop the server, end `whisper-server.exe` in Task Manager.
+To stop the automatic start, delete that shortcut.
 
 ## Checks
 
