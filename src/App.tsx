@@ -4,6 +4,7 @@ import { MessageSquare, Notebook, Calendar, Code2, Zap, Settings, ListTodo, Sear
 import { startReminders } from './lib/reminders';
 import { startScheduler } from './lib/scheduler';
 import { startKnowledgeAutoSync } from './lib/knowledge';
+import { setOllamaKeepAlive, warmUpModel } from './lib/ai';
 import logo from './assets/skycomtec-logo.webp';
 
 // Lazy modules keep the initial bundle small (Monaco is only fetched for Code).
@@ -53,7 +54,21 @@ export default function App() {
   const [bgUrl, setBgUrl] = useState('');
   const loadSecrets = useSettings((s) => s.loadSecrets);
   const loadSettings = useSettings((s) => s.loadSettings);
-  useEffect(() => { loadSettings(); loadSecrets(); }, [loadSettings, loadSecrets]);
+  const keepAlive = useSettings((s) => s.ollamaKeepAlive);
+  // Read the stay from Settings, so the warm-up and the chat requests use the
+  // same value.
+  useEffect(() => { setOllamaKeepAlive(keepAlive); }, [keepAlive]);
+  // Load the local model once the settings are known, so a quiet pause does not
+  // end with a slow first reply. Any other provider is ignored, and the switch
+  // in Settings stops this on a PC with little memory.
+  useEffect(() => {
+    void (async () => {
+      await loadSettings();
+      void loadSecrets();
+      const st = useSettings.getState();
+      if (st.ollamaWarmUp) void warmUpModel(st.baseUrl, st.model);
+    })();
+  }, [loadSettings, loadSecrets]);
 
   useEffect(() => {
     let live = true;

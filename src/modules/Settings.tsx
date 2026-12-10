@@ -273,6 +273,12 @@ export default function SettingsModule() {
           <datalist id="sky-model-list">
             {models.map((m) => <option key={m} value={m} />)}
           </datalist>
+          <label className="muted">Ollama keep-alive (how long the local model stays in memory, for example 45m, 2h or -1 for always)</label>
+          <input className="input" value={s.ollamaKeepAlive} onChange={(e) => s.set({ ollamaKeepAlive: e.target.value })} placeholder="45m" />
+          <label className="row" style={{ gap: 8, alignItems: 'center', marginTop: 4 }}>
+            <input type="checkbox" checked={s.ollamaWarmUp} onChange={(e) => s.set({ ollamaWarmUp: e.target.checked })} />
+            <span className="muted">Load the local model when the app starts. Turn this off on a PC with little memory.</span>
+          </label>
           <label className="muted">API key (stored in OS keychain{encAvailable ? '' : ' — encryption unavailable, stored plaintext'})</label>
           <input className="input" type="password" value={apiKey} onChange={(e) => saveKey(e.target.value)} placeholder="sk-..." />
           <label className="muted">Model vision (image attachments)</label>

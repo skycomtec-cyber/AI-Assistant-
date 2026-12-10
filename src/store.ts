@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { VisionMode } from './lib/modelVision';
+import { DEFAULT_OLLAMA_KEEP_ALIVE } from './lib/ai';
 
 export const DEFAULT_CONTEXT_TOKENS = 24000;
 
@@ -28,6 +29,10 @@ export type Settings = {
   visionMode: VisionMode;
   /** Token budget for one request; older messages are trimmed above this. */
   contextTokens: number;
+  /** How long a local Ollama model stays in memory; '' uses the app default. */
+  ollamaKeepAlive: string;
+  /** Load the local model at start, so the first reply does not wait for it. */
+  ollamaWarmUp: boolean;
   /** Name of the voice that reads replies; '' means the PC's default. */
   speechVoice: string;
   /** How fast replies are read: 1 is the voice's own speed. */
@@ -47,6 +52,8 @@ const DEFAULTS: Settings = {
   micDeviceId: '',
   visionMode: 'auto',
   contextTokens: DEFAULT_CONTEXT_TOKENS,
+  ollamaKeepAlive: DEFAULT_OLLAMA_KEEP_ALIVE,
+  ollamaWarmUp: true,
   speechVoice: '',
   speechRate: 1,
 };

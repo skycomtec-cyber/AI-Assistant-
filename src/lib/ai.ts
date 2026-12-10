@@ -31,6 +31,51 @@ export class AiRequestError extends Error {
 export const DEFAULT_TIMEOUT_MS = 120_000;
 export const MAX_ATTEMPTS = 3;
 
+/** How long a local Ollama model stays in memory after a request. Ollama's own
+ *  default is five minutes, so a pause makes the next reply wait while the model
+ *  loads again. The Settings page changes this value. */
+export const DEFAULT_OLLAMA_KEEP_ALIVE = '45m';
+
+/** Ollama's own default stays for a short time, so a pause ends with a slow
+ *  reply. Ollama reads values such as 45m, 2h or -1 (stay loaded). */
+let keepAlive = DEFAULT_OLLAMA_KEEP_ALIVE;
+
+/** Sets the stay used by the warm-up and by every chat request. */
+export function setOllamaKeepAlive(value: string): void {
+  keepAlive = value.trim() || DEFAULT_OLLAMA_KEEP_ALIVE;
+}
+
+/** The root address of a local Ollama server, or null for any other provider.
+ *  The settings hold the OpenAI-compatible address, which ends in /v1. */
+export function ollamaRoot(baseUrl: string): string | null {
+  try {
+    const u = new URL(baseUrl);
+    const local = u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+    if (!local || u.port !== '11434') return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Loads a local model into memory at start, so the first reply does not wait
+ *  for the load. Only Ollama counts: its native endpoint takes the keep-alive
+ *  time. Other providers, and a server that is not running, are ignored. */
+export async function warmUpModel(baseUrl: string, model: string): Promise<void> {
+  const root = ollamaRoot(baseUrl);
+  if (!root || !model.trim()) return;
+  try {
+    await fetch(`${root}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: model.trim(), prompt: '', stream: false, keep_alive: keepAlive }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    /* stopped server or a slow load: the first reply then waits for the load */
+  }
+}
+
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
@@ -60,6 +105,8 @@ async function postChat(
   onRetry?: (info: AiErrorInfo, attempt: number) => void,
 ): Promise<Response> {
   const url = baseUrl.replace(/\/$/, '') + '/chat/completions';
+  // A chat turn would otherwise reset the model's stay to Ollama's five minutes.
+  const sent = ollamaRoot(baseUrl) ? { ...body, keep_alive: keepAlive } : body;
   let lastInfo: AiErrorInfo = { kind: 'unknown', status: 0, retryable: false };
   let lastDetail = '';
 
@@ -75,7 +122,7 @@ async function postChat(
           'Content-Type': 'application/json',
           ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(sent),
         signal: ac.signal,
       });
       if (res.ok) return res;
