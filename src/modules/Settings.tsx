@@ -132,6 +132,16 @@ export default function SettingsModule() {
     setServerBusy(false);
   };
 
+  /** Removes --convert from an older start script, then reads the state again. */
+  const fixStartScript = async () => {
+    setServerBusy(true);
+    const r = await window.sky.whisperFixStartScript();
+    setServerMsg((r.ok ? '✓ ' : '✗ ') + r.message
+      + (r.changed && server?.running ? ' The server is still running the old way: press “Start server” to restart it.' : ''));
+    setServer(await window.sky.whisperServerStatus(s.whisperUrl));
+    setServerBusy(false);
+  };
+
   const setLoginStart = async (on: boolean) => {
     setLoginBusy(true);
     const r = await window.sky.whisperSetLoginStart(on);
@@ -425,6 +435,20 @@ export default function SettingsModule() {
               : `✗ No server answers at ${s.whisperUrl}.`}
           {server && !server.hasServer ? ` The server is not installed in ${server.dir} yet.` : ''}
         </div>
+        {server?.usesConvert && (
+          <div style={{ marginTop: 10, padding: 10, border: '1px solid var(--bad)', borderRadius: 6 }}>
+            <strong>The start script still uses --convert.</strong>
+            <p className="muted" style={{ margin: '6px 0' }}>
+              The app now sends WAV audio, and the whisper.cpp build on this PC fails on the convert step.
+              Dictation returns “FFmpeg conversion failed” until the flag is gone.
+              Press “Fix start script” to remove it from {server.scriptPath}.
+              {server.running ? ' Then press “Start server” to restart the server with the new script.' : ''}
+            </p>
+            <button className="btn primary" onClick={fixStartScript} disabled={serverBusy}>
+              {serverBusy ? 'Fixing…' : 'Fix start script'}
+            </button>
+          </div>
+        )}
         <div className="row" style={{ gap: 8, marginTop: 10 }}>
           <button className="btn" onClick={testWhisper} disabled={whisperBusy}>{whisperBusy ? 'Testing…' : 'Test server'}</button>
           <button className="btn" onClick={testMic} disabled={micBusy}>{micBusy ? 'Recording…' : 'Test microphone'}</button>

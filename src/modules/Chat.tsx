@@ -273,6 +273,21 @@ export default function ChatModule() {
       // Keep the audio: a server that was busy must not cost the words.
       setFailedBlob(blob);
       setVoiceStatus(`Transcription failed: ${e?.message ?? e}`);
+      // An older start script asks for FFmpeg, which this PC cannot do. Say how
+      // to repair it instead of leaving the error alone.
+      if (/convert/i.test(String(e?.message ?? ''))) {
+        setNotice({
+          tone: 'error',
+          text: 'The dictation server still has the old --convert flag in its start script. Remove it, then start the server again.',
+          action: {
+            label: 'Fix start script',
+            run: async () => {
+              const r = await window.sky.whisperFixStartScript();
+              setNotice({ tone: r.ok ? 'info' : 'error', text: r.message + ' Press Start server in Settings to restart it.' });
+            },
+          },
+        });
+      }
     }
   };
 

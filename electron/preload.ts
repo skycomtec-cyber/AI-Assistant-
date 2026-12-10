@@ -54,6 +54,7 @@ const api: SkyApi = {
     ipcRenderer.invoke('whisper:transcribe', baseUrl, apiKey, model, language, audio, filename, mime),
   whisperServerStatus: (baseUrl: string) => ipcRenderer.invoke('whisper:serverStatus', baseUrl),
   whisperStartServer: (baseUrl: string) => ipcRenderer.invoke('whisper:startServer', baseUrl),
+  whisperFixStartScript: () => ipcRenderer.invoke('whisper:fixStartScript'),
   whisperSetLoginStart: (on: boolean) => ipcRenderer.invoke('whisper:setLoginStart', on),
   whisperSetup: () => ipcRenderer.invoke('whisper:setup'),
   dictationShortcut: () => ipcRenderer.invoke('shortcut:dictation'),

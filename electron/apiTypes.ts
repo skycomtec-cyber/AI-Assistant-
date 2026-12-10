@@ -19,6 +19,8 @@ export type WhisperServerStatus = {
   hasServer: boolean;
   atLogin: boolean;
   setupRunning: boolean;
+  usesConvert: boolean;
+  scriptPath: string;
 };
 
 export type SkyApi = {
@@ -72,6 +74,7 @@ export type SkyApi = {
   whisperTranscribe: (baseUrl: string, apiKey: string, model: string, language: string, audio: Uint8Array, filename: string, mime: string) => Promise<{ ok: boolean; text: string; message: string }>;
   whisperServerStatus: (baseUrl: string) => Promise<WhisperServerStatus>;
   whisperStartServer: (baseUrl: string) => Promise<{ ok: boolean; running: boolean; message: string }>;
+  whisperFixStartScript: () => Promise<{ ok: boolean; changed: boolean; message: string }>;
   whisperSetLoginStart: (on: boolean) => Promise<{ ok: boolean; message: string }>;
   whisperSetup: () => Promise<{ ok: boolean; message: string }>;
   dictationShortcut: () => Promise<string | null>;
