@@ -60,18 +60,8 @@ export default function SettingsModule() {
       else if (st.status === 'unconfigured') setUpdateStatus(st.message ?? 'No update feed is set, so update checks are off.');
       else if (st.status === 'dev') setUpdateStatus('Update checks only run in the installed app.');
     });
-    // Migrate legacy plaintext apiKey from localStorage into the keychain.
+    // The store moves an API key from an older version into the keychain.
     (async () => {
-      let legacy = '';
-      try { legacy = JSON.parse(localStorage.getItem('sky-settings') || '{}').apiKey || ''; } catch { /* ignore */ }
-      if (legacy) {
-        await window.sky.secretSet('ai:apiKey', legacy);
-        try {
-          const obj = JSON.parse(localStorage.getItem('sky-settings') || '{}');
-          delete obj.apiKey;
-          localStorage.setItem('sky-settings', JSON.stringify(obj));
-        } catch { /* ignore */ }
-      }
       const v = await window.sky.secretGet('ai:apiKey');
       setApiKey(v ?? '');
       s.set({ apiKey: v ?? '' });

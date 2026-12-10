@@ -52,7 +52,8 @@ export default function App() {
   const backgroundPath = useSettings((s) => s.backgroundPath);
   const [bgUrl, setBgUrl] = useState('');
   const loadSecrets = useSettings((s) => s.loadSecrets);
-  useEffect(() => { loadSecrets(); }, [loadSecrets]);
+  const loadSettings = useSettings((s) => s.loadSettings);
+  useEffect(() => { loadSettings(); loadSecrets(); }, [loadSettings, loadSecrets]);
 
   useEffect(() => {
     let live = true;
