@@ -137,7 +137,8 @@ export default function SettingsModule() {
       setMicStatus('Sending the recording to the server…');
       const bytes = new Uint8Array(await blob.arrayBuffer());
       const r = await window.sky.whisperTranscribe(
-        s.whisperUrl, apiKey, s.whisperModel || 'whisper-1', bytes, 'mic-test.webm', blob.type || 'audio/webm',
+        s.whisperUrl, apiKey, s.whisperModel || 'whisper-1', s.whisperLanguage || 'auto',
+        bytes, 'mic-test.webm', blob.type || 'audio/webm',
       );
       if (!r.ok) throw new Error(r.message);
       const transcript = r.text.trim();
@@ -343,6 +344,19 @@ export default function SettingsModule() {
           <label className="col">
             <span className="muted">Whisper model</span>
             <input className="input" value={s.whisperModel} onChange={(e) => s.set({ whisperModel: e.target.value })} />
+          </label>
+          <label className="col">
+            <span className="muted">Spoken language</span>
+            <select className="input" value={s.whisperLanguage || 'auto'} onChange={(e) => s.set({ whisperLanguage: e.target.value })}>
+              <option value="auto">Detect the language</option>
+              <option value="en">English</option>
+              <option value="de">German</option>
+              <option value="fr">French</option>
+              <option value="es">Spanish</option>
+              <option value="it">Italian</option>
+              <option value="pt">Portuguese</option>
+              <option value="nl">Dutch</option>
+            </select>
           </label>
           <label className="col" style={{ gridColumn: '1 / -1' }}>
             <span className="muted">Microphone</span>

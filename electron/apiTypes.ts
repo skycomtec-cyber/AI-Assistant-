@@ -59,8 +59,8 @@ export type SkyApi = {
   backupRestore: (dir: string) => Promise<boolean>;
   aiModels: (baseUrl: string, apiKey: string) => Promise<{ ok: boolean; models: string[]; message?: string }>;
   aiTest: (baseUrl: string, apiKey: string, model: string) => Promise<{ ok: boolean; message: string }>;
-  whisperTest: (baseUrl: string, apiKey: string, model: string) => Promise<{ ok: boolean; message: string }>;
-  whisperTranscribe: (baseUrl: string, apiKey: string, model: string, audio: Uint8Array, filename: string, mime: string) => Promise<{ ok: boolean; text: string; message: string }>;
+  whisperTest: (baseUrl: string, apiKey: string, model: string, language?: string) => Promise<{ ok: boolean; message: string }>;
+  whisperTranscribe: (baseUrl: string, apiKey: string, model: string, language: string, audio: Uint8Array, filename: string, mime: string) => Promise<{ ok: boolean; text: string; message: string }>;
   fetchUrl: (url: string) => Promise<{ ok: boolean; text: string; status?: number }>;
   searchWeb: (query: string, fresh?: boolean) => Promise<{
     ok: boolean;

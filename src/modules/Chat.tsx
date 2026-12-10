@@ -245,6 +245,7 @@ export default function ChatModule() {
         settings.whisperUrl,
         settings.apiKey,
         settings.whisperModel || 'whisper-1',
+        settings.whisperLanguage || 'auto',
         bytes,
         'dictation.webm',
         blob.type || 'audio/webm',

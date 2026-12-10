@@ -49,9 +49,9 @@ const api: SkyApi = {
   backupRestore: (dir: string) => ipcRenderer.invoke('backup:restore', dir),
   aiModels: (baseUrl: string, apiKey: string) => ipcRenderer.invoke('ai:models', baseUrl, apiKey),
   aiTest: (baseUrl: string, apiKey: string, model: string) => ipcRenderer.invoke('ai:test', baseUrl, apiKey, model),
-  whisperTest: (baseUrl: string, apiKey: string, model: string) => ipcRenderer.invoke('whisper:test', baseUrl, apiKey, model),
-  whisperTranscribe: (baseUrl: string, apiKey: string, model: string, audio: Uint8Array, filename: string, mime: string) =>
-    ipcRenderer.invoke('whisper:transcribe', baseUrl, apiKey, model, audio, filename, mime),
+  whisperTest: (baseUrl: string, apiKey: string, model: string, language?: string) => ipcRenderer.invoke('whisper:test', baseUrl, apiKey, model, language),
+  whisperTranscribe: (baseUrl: string, apiKey: string, model: string, language: string, audio: Uint8Array, filename: string, mime: string) =>
+    ipcRenderer.invoke('whisper:transcribe', baseUrl, apiKey, model, language, audio, filename, mime),
   fetchUrl: (url: string) => ipcRenderer.invoke('web:fetch', url),
   searchWeb: (query: string, fresh?: boolean) => ipcRenderer.invoke('web:search', query, fresh),
   clipboardRead: () => ipcRenderer.invoke('clipboard:read'),
