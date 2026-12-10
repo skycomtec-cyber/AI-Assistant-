@@ -3,6 +3,7 @@ import { useSettings } from '../store';
 import { loadUsage, resetUsage, Usage } from '../lib/usage';
 import { KnowledgeIndex, buildIndex, indexSummary, loadIndex } from '../lib/knowledge';
 import { canSpeak, findVoice, listVoices, stopSpeech } from '../lib/speech';
+import { OLLAMA_PRESET } from '../lib/ai';
 
 type Backup = { name: string; path: string; files: number | null; createdAt: string | null };
 
@@ -261,7 +262,7 @@ export default function SettingsModule() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>AI provider (OpenAI-compatible)</h3>
         <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-          <button className="btn" onClick={() => s.set({ baseUrl: 'http://localhost:11434/v1', model: 'qwen3.5:4b' })}>Use Ollama (local)</button>
+          <button className="btn" onClick={() => s.set({ ...OLLAMA_PRESET })}>Use Ollama (local)</button>
           <button className="btn" onClick={() => s.set({ baseUrl: 'https://freebuff.com/api/v1/paid', model: 'gpt-4o-mini' })}>Use Freebuff</button>
         </div>
         <p className="muted">Ollama runs fully offline on this PC. Install it, run <span className="kbd">ollama serve</span>, then pull the model with <span className="kbd">ollama pull qwen3.5:4b</span> and use the preset above (no API key needed). This model makes tool calls cleanly. llama3.2 writes the tool call as plain text in the reply, so do not use it.</p>
