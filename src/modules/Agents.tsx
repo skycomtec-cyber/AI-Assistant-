@@ -103,6 +103,17 @@ export default function AgentsModule({ onOpenChat }: { onOpenChat: () => void })
     setStatus('');
   };
 
+  /** A full copy of the open agent, so the example can be used as a start. */
+  const duplicateAgent = () => {
+    if (!agent) return;
+    let id = Date.now().toString();
+    while (agents.some((a) => a.id === id)) id = `${id}0`;
+    const copy: Agent = { ...agent, id, name: `${agent.name} (copy)` };
+    setAgents((prev) => [copy, ...prev]);
+    setSelected(id);
+    setStatus('');
+  };
+
   const removeAgent = () => {
     if (!agent) return;
     if (!confirm(`Delete the “${agent.name}” agent?\n\nThis does not delete its skill file.`)) return;
@@ -179,6 +190,7 @@ export default function AgentsModule({ onOpenChat }: { onOpenChat: () => void })
             <div className="row" style={{ marginBottom: 8, justifyContent: 'space-between', gap: 8 }}>
               <span className="muted">Agent</span>
               <div className="row" style={{ gap: 6 }}>
+                <button className="btn" onClick={duplicateAgent}>Duplicate</button>
                 <button className="btn danger" onClick={removeAgent}>Delete</button>
                 <button className="btn primary" onClick={startChat}>Start chat with this agent</button>
               </div>
