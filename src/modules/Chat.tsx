@@ -310,6 +310,18 @@ export default function ChatModule() {
     const check = await window.sky.whisperTest(settings.whisperUrl, settings.apiKey, settings.whisperModel || 'whisper-1');
     if (check.ok) return true;
     setVoiceStatus('');
+    // An old start script keeps the server down or makes it fail, so this
+    // check must offer the same one-step repair as a failed transcription.
+    let usesConvert = false;
+    try { usesConvert = (await window.sky.whisperServerStatus(settings.whisperUrl)).usesConvert; } catch { /* status is best effort */ }
+    if (usesConvert || /convert|ffmpeg/i.test(check.message)) {
+      setNotice({
+        tone: 'error',
+        text: 'The dictation start script still uses --convert. Press “Fix now” to remove it and start the server again.',
+        action: { label: 'Fix now', run: fixDictationScript },
+      });
+      return false;
+    }
     setNotice({
       tone: 'error',
       text: `The dictation server did not answer. ${check.message}`,
