@@ -11,11 +11,11 @@ async function askPermission(kind: string, title: string, detail: string): Promi
 
 const TASK_FILE = 'tasks/tasks.json';
 
-// Keep these schemas short. llama3.2 on Ollama — the default preset — is a 3B
-// model, and with the old long descriptions (a ~3.5 KB tool block) it drifted
-// into writing its tool call out as text instead of calling it. Terse schemas
-// make that less likely, but not impossible, so questions answered by live
-// results are searched up front instead of through a tool call (liveResults).
+// Keep these schemas short. A small model such as llama3.2 (3B) on Ollama
+// drifts with long descriptions (a ~3.5 KB tool block) and writes its call out
+// as text instead of calling it. Terse schemas make that less likely, but not
+// impossible, so questions answered by live results are searched up front
+// instead of through a tool call (liveResults).
 const fn = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []) => ({
   type: 'function',
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
@@ -42,8 +42,8 @@ export const TOOL_NAMES = TOOLS.map((t) => t.function.name);
 
 /**
  * Results fetched before the first request for a question that cannot be
- * answered from training data. A small local model (llama3.2 on Ollama is the
- * default preset) often writes its tool call out as plain text instead of
+ * answered from training data. A small local model (such as llama3.2 on
+ * Ollama) often writes its tool call out as plain text instead of
  * calling it, then answers that it has no real-time access — so for these
  * questions the search is done here and the results are handed to the model.
  * An empty prompt means the question needs no search, or the user said no. The

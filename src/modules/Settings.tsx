@@ -271,10 +271,10 @@ export default function SettingsModule() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>AI provider (OpenAI-compatible)</h3>
         <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-          <button className="btn" onClick={() => s.set({ baseUrl: 'http://localhost:11434/v1', model: 'llama3.2' })}>Use Ollama (local)</button>
+          <button className="btn" onClick={() => s.set({ baseUrl: 'http://localhost:11434/v1', model: 'qwen3.5:4b' })}>Use Ollama (local)</button>
           <button className="btn" onClick={() => s.set({ baseUrl: 'https://freebuff.com/api/v1/paid', model: 'gpt-4o-mini' })}>Use Freebuff</button>
         </div>
-        <p className="muted">Ollama runs fully offline on this PC. Install it, run <span className="kbd">ollama serve</span>, then use the preset above (no API key needed).</p>
+        <p className="muted">Ollama runs fully offline on this PC. Install it, run <span className="kbd">ollama serve</span>, then pull the model with <span className="kbd">ollama pull qwen3.5:4b</span> and use the preset above (no API key needed). This model makes tool calls cleanly. llama3.2 writes the tool call as plain text in the reply, so do not use it.</p>
         <div className="col">
           <label className="muted">Base URL</label>
           <input className="input" value={s.baseUrl} onChange={(e) => s.set({ baseUrl: e.target.value })} />
