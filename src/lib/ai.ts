@@ -45,6 +45,10 @@ export function setOllamaKeepAlive(value: string): void {
   keepAlive = value.trim() || DEFAULT_OLLAMA_KEEP_ALIVE;
 }
 
+/** The local Ollama setup this app offers. Settings and the chat error notice
+ *  use the same values, so the one-click fix always lands on a working preset. */
+export const OLLAMA_PRESET = { baseUrl: 'http://localhost:11434/v1', model: 'qwen3.5:4b' } as const;
+
 /** The root address of a local Ollama server, or null for any other provider.
  *  The settings hold the OpenAI-compatible address, which ends in /v1. */
 export function ollamaRoot(baseUrl: string): string | null {

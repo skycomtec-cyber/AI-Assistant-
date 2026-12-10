@@ -3,7 +3,7 @@ import { Mic, Paperclip, Square } from 'lucide-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { DEFAULT_CONTEXT_TOKENS, useSettings } from '../store';
-import { ChatMessage, Source, streamChatWithTools, readTextToolCall, looksLikeTextToolCall } from '../lib/ai';
+import { ChatMessage, Source, streamChatWithTools, readTextToolCall, looksLikeTextToolCall, OLLAMA_PRESET, ollamaRoot } from '../lib/ai';
 import { classifyThrownError } from '../lib/aiError';
 import { hasImagePart, msgText, trimHistory, withoutImages, IMAGE_OMITTED_NOTE, estimateTokens, todayLine } from '../lib/chatHistory';
 import { modelCanViewImages, rememberModelVision } from '../lib/modelVision';
@@ -501,7 +501,35 @@ export default function ChatModule() {
         setLast(acc || '(stopped)');
       } else {
         console.error('[chat] request failed', e);
-        setLast(`Error: ${friendlyError(e)}`);
+        const info = classifyThrownError(e);
+        const missingModel =
+          info.kind === 'model' && /not found|try pulling/i.test(String(e?.detail ?? e?.message ?? ''));
+        // A missing local model or a stopped Ollama server has a known fix, so
+        // say what to do and offer the local preset in one click. A stopped
+        // server counts only for a local address: a cloud provider's outage
+        // must not look like the user's own Ollama is down.
+        if (ollamaRoot(settings.baseUrl) && (info.kind === 'network' || missingModel)) {
+          const text = missingModel
+            ? `The local model “${settings.model}” is not downloaded. In a terminal, run: ollama pull ${settings.model}. Then press Regenerate.`
+            : 'Ollama is not running on this PC, so the local model cannot answer. Start Ollama, then press Regenerate.';
+          setLast(text);
+          setNotice({
+            tone: 'error',
+            text,
+            action: {
+              label: 'Use Ollama (local)',
+              run: () => {
+                settings.set({ ...OLLAMA_PRESET });
+                setNotice({
+                  tone: 'info',
+                  text: `Ollama (local) is selected with ${OLLAMA_PRESET.model}. Start Ollama, then press Regenerate.`,
+                });
+              },
+            },
+          });
+        } else {
+          setLast(`Error: ${friendlyError(e)}`);
+        }
       }
     } finally {
       setStreaming(false);
