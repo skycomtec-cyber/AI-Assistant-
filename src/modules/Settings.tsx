@@ -36,6 +36,11 @@ export default function SettingsModule() {
   const [micStatus, setMicStatus] = useState('');
   const [micBusy, setMicBusy] = useState(false);
   const [mics, setMics] = useState<{ id: string; label: string }[]>([]);
+  const [server, setServer] = useState<WhisperServerStatus | null>(null);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [serverMsg, setServerMsg] = useState('');
+  const [setupMsg, setSetupMsg] = useState('');
 
   const refreshInfo = () => { window.sky.appInfo().then(setInfo).catch(() => setInfo(null)); };
 
@@ -102,6 +107,43 @@ export default function SettingsModule() {
   }, []);
 
   /** Reads one sentence in the chosen voice, so the choice can be heard. */
+  // The server state is shown here and refreshed, so a dead server is found
+  // before the first word, not after it.
+  useEffect(() => {
+    let stop = false;
+    const load = async () => {
+      const st = await window.sky.whisperServerStatus(s.whisperUrl).catch(() => null);
+      if (!stop) setServer(st);
+    };
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [s.whisperUrl]);
+
+  const startWhisperServer = async () => {
+    setServerBusy(true);
+    setServerMsg('Starting the server…');
+    const r = await window.sky.whisperStartServer(s.whisperUrl);
+    setServerMsg((r.ok ? '✓ ' : '✗ ') + r.message);
+    setServer(await window.sky.whisperServerStatus(s.whisperUrl));
+    setServerBusy(false);
+  };
+
+  const setLoginStart = async (on: boolean) => {
+    setLoginBusy(true);
+    const r = await window.sky.whisperSetLoginStart(on);
+    setServerMsg((r.ok ? '✓ ' : '✗ ') + r.message);
+    setServer(await window.sky.whisperServerStatus(s.whisperUrl));
+    setLoginBusy(false);
+  };
+
+  const setupWhisper = async () => {
+    if (!confirm('Download the dictation server, a model and FFmpeg into your Skycomtec folder? This uses about 750 MB and takes a few minutes.')) return;
+    setSetupMsg('Starting setup…');
+    const r = await window.sky.whisperSetup();
+    setSetupMsg(r.message);
+  };
+
   /** Sends a short silent clip, so the answer says whether the server works. */
   const testWhisper = async () => {
     setWhisperBusy(true);
@@ -368,13 +410,34 @@ export default function SettingsModule() {
             </select>
           </label>
         </div>
+        <div className="muted" style={{ marginTop: 10 }}>
+          {server === null
+            ? 'Checking the server…'
+            : server.running
+              ? `✓ The server is running at ${s.whisperUrl}.`
+              : `✗ No server answers at ${s.whisperUrl}.`}
+          {server && !server.hasServer ? ` The server is not installed in ${server.dir} yet.` : ''}
+        </div>
         <div className="row" style={{ gap: 8, marginTop: 10 }}>
           <button className="btn" onClick={testWhisper} disabled={whisperBusy}>{whisperBusy ? 'Testing…' : 'Test server'}</button>
           <button className="btn" onClick={testMic} disabled={micBusy}>{micBusy ? 'Recording…' : 'Test microphone'}</button>
+          <button className="btn" onClick={startWhisperServer} disabled={serverBusy}>{serverBusy ? 'Starting…' : 'Start server'}</button>
+          <button className="btn" onClick={setupWhisper}>Set up server…</button>
         </div>
+        <label className="row" style={{ gap: 8, marginTop: 10, alignItems: 'center' }}>
+          <input
+            type="checkbox"
+            checked={server?.atLogin ?? false}
+            disabled={loginBusy || !server?.hasScript}
+            onChange={(e) => setLoginStart(e.target.checked)}
+          />
+          <span>Start the server at every login (a Windows logon entry, so no console window is shown)</span>
+        </label>
         <p className="muted" style={{ margin: '8px 0 0' }}>Test microphone records 3 seconds from this PC and sends it to the server, the same way chat does.</p>
         {whisperStatus && <div className="muted" style={{ marginTop: 8 }}>{whisperStatus}</div>}
         {micStatus && <div className="muted" style={{ marginTop: 8 }}>{micStatus}</div>}
+        {serverMsg && <div className="muted" style={{ marginTop: 8 }}>{serverMsg}</div>}
+        {setupMsg && <div className="muted" style={{ marginTop: 8 }}>{setupMsg}</div>}
       </div>
 
       <div className="card">

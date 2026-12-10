@@ -3,6 +3,7 @@
 // security rule (CORS) cannot block one of them alone.
 import { ipcMain } from 'electron';
 import { silentWav, whisperRequest } from './whisperRequest';
+import { registerWhisperServerIpc } from './whisperServer';
 
 export function registerWhisperIpc(): void {
   // A tiny silent clip on the same path, to check the server alone.
@@ -25,4 +26,6 @@ export function registerWhisperIpc(): void {
     const bytes = audio instanceof Uint8Array ? audio : new Uint8Array();
     return whisperRequest({ baseUrl, apiKey, model, language, audio: bytes, filename, mime });
   });
+
+  registerWhisperServerIpc();
 }

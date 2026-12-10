@@ -52,6 +52,10 @@ const api: SkyApi = {
   whisperTest: (baseUrl: string, apiKey: string, model: string, language?: string) => ipcRenderer.invoke('whisper:test', baseUrl, apiKey, model, language),
   whisperTranscribe: (baseUrl: string, apiKey: string, model: string, language: string, audio: Uint8Array, filename: string, mime: string) =>
     ipcRenderer.invoke('whisper:transcribe', baseUrl, apiKey, model, language, audio, filename, mime),
+  whisperServerStatus: (baseUrl: string) => ipcRenderer.invoke('whisper:serverStatus', baseUrl),
+  whisperStartServer: (baseUrl: string) => ipcRenderer.invoke('whisper:startServer', baseUrl),
+  whisperSetLoginStart: (on: boolean) => ipcRenderer.invoke('whisper:setLoginStart', on),
+  whisperSetup: () => ipcRenderer.invoke('whisper:setup'),
   fetchUrl: (url: string) => ipcRenderer.invoke('web:fetch', url),
   searchWeb: (query: string, fresh?: boolean) => ipcRenderer.invoke('web:search', query, fresh),
   clipboardRead: () => ipcRenderer.invoke('clipboard:read'),

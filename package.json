@@ -59,6 +59,10 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "scripts/setup-whisper.ps1",
+        "to": "setup-whisper.ps1"
       }
     ]
   }

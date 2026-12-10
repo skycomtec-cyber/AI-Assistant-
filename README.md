@@ -57,8 +57,10 @@ ffmpeg\   bin\ffmpeg.exe
 FFmpeg is needed for `--convert`: the app sends WebM audio and the server must
 convert it to WAV before it can read it.
 
-1. Start the server with `start-whisper.cmd` in that folder. Keep the window
-   open while you dictate. `start-whisper.cmd` sets the FFmpeg path and runs:
+1. Start the server with `start-whisper.cmd` in that folder, or press
+   **Start server** in Settings. The Settings button starts the server with no
+   window and waits until it answers. `start-whisper.cmd` sets the FFmpeg path
+   and runs:
 
    ```bash
    whisper-server.exe -m models\ggml-small.en.bin --host 127.0.0.1 \
@@ -73,11 +75,16 @@ convert it to WAV before it can read it.
 Chat dictation, Test server and Test microphone all send audio through the
 main process, so they give the same answer.
 
-The shortcut **Whisper Server** in the Windows Startup folder starts the server
-at login with no window. It runs `start-whisper-at-login.vbs`, which calls
-`start-whisper-hidden.cmd`. The server output goes to `whisper-server.log` in
-the same folder. To stop the server, end `whisper-server.exe` in Task Manager.
-To stop the automatic start, delete that shortcut.
+Tick **Start the server at every login** in Settings to keep the server ready.
+The app writes one entry in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+that runs `start-whisper-at-login.vbs`, which calls `start-whisper-hidden.cmd`.
+Windows needs administrator rights for a logon task, so a registry entry is
+used. It shows no window. The server output goes to `whisper-server.log` in the
+same folder. To stop the server, end `whisper-server.exe` in Task Manager.
+
+**Set up server…** downloads whisper.cpp, the model and FFmpeg into the folder
+and writes the three start scripts. It uses about 750 MB and needs a few
+minutes. The log is `%USERPROFILE%\Skycomtec\logs\whisper-setup.log`.
 
 ## Checks
 

@@ -12,6 +12,15 @@ export type AppInfo = {
   chrome: string;
 };
 
+export type WhisperServerStatus = {
+  running: boolean;
+  dir: string;
+  hasScript: boolean;
+  hasServer: boolean;
+  atLogin: boolean;
+  setupRunning: boolean;
+};
+
 export type SkyApi = {
   dataRoot: () => Promise<string>;
   appInfo: () => Promise<AppInfo>;
@@ -61,6 +70,10 @@ export type SkyApi = {
   aiTest: (baseUrl: string, apiKey: string, model: string) => Promise<{ ok: boolean; message: string }>;
   whisperTest: (baseUrl: string, apiKey: string, model: string, language?: string) => Promise<{ ok: boolean; message: string }>;
   whisperTranscribe: (baseUrl: string, apiKey: string, model: string, language: string, audio: Uint8Array, filename: string, mime: string) => Promise<{ ok: boolean; text: string; message: string }>;
+  whisperServerStatus: (baseUrl: string) => Promise<WhisperServerStatus>;
+  whisperStartServer: (baseUrl: string) => Promise<{ ok: boolean; running: boolean; message: string }>;
+  whisperSetLoginStart: (on: boolean) => Promise<{ ok: boolean; message: string }>;
+  whisperSetup: () => Promise<{ ok: boolean; message: string }>;
   fetchUrl: (url: string) => Promise<{ ok: boolean; text: string; status?: number }>;
   searchWeb: (query: string, fresh?: boolean) => Promise<{
     ok: boolean;
