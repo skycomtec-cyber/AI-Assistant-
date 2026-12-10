@@ -11,6 +11,7 @@ import { loadUsage, recordUsage, Usage } from '../lib/usage';
 import { forgetIndexedPrefixes, formatContext, retrieve } from '../lib/knowledge';
 import { discardStashed, insertRestored, loadStashed, stashChat } from '../lib/deletedChats';
 import { SKILLS_DIR, takePendingSkill } from '../lib/skills';
+import { clearPendingAgent, loadAgents, peekPendingAgent } from '../lib/agents';
 import { TOOLS, TOOL_NAMES, liveResults, runTool } from '../lib/chatTools';
 import { canSpeak, findVoice, speechText, stopSpeech } from '../lib/speech';
 
@@ -35,7 +36,7 @@ function msgImage(content: any): string | null {
 }
 
 type Notice = { tone: 'info' | 'error'; text: string; action?: { label: string; run: () => void } };
-type Conv = { id: string; title: string; messages: ChatMessage[]; instructions?: string; skill?: { name: string; title: string } };
+type Conv = { id: string; title: string; messages: ChatMessage[]; instructions?: string; skill?: { name: string; title: string }; agent?: { id: string; name: string } };
 type Prompt = { id: string; title: string; text: string };
 
 const CONV_KEY = 'sky-conversations';
@@ -153,6 +154,13 @@ export default function ChatModule() {
         setConvs((prev) => [fresh, ...prev]);
         setActiveId(fresh.id);
       }
+      // An agent chosen in the Agents module also arrives as its own chat.
+      const pendingAgent = peekPendingAgent();
+      if (pendingAgent) {
+        const fresh: Conv = { id: Date.now().toString(), title: pendingAgent.name, messages: [], agent: pendingAgent };
+        setConvs((prev) => [fresh, ...prev]);
+        setActiveId(fresh.id);
+      }
       await offerStashed(list);
     })();
     (async () => {
@@ -171,6 +179,8 @@ export default function ChatModule() {
     if (!loaded) return;
     const t = setTimeout(() => {
       window.sky.write(CHAT_FILE, JSON.stringify({ version: CHAT_SCHEMA, conversations: convs }, null, 2));
+      const chosen = peekPendingAgent();
+      if (chosen && convs.some((c) => c.agent?.id === chosen.id)) clearPendingAgent();
     }, 400);
     return () => clearTimeout(t);
   }, [convs, loaded]);
@@ -182,6 +192,8 @@ export default function ChatModule() {
   useEffect(() => {
     const flush = () => {
       window.sky.write(CHAT_FILE, JSON.stringify({ version: CHAT_SCHEMA, conversations: convsRef.current }, null, 2));
+      const chosen = peekPendingAgent();
+      if (chosen && convsRef.current.some((c) => c.agent?.id === chosen.id)) clearPendingAgent();
     };
     window.addEventListener('beforeunload', flush);
     return () => window.removeEventListener('beforeunload', flush);
@@ -343,6 +355,19 @@ export default function ChatModule() {
       } catch { /* a removed skill file just means no skill prompt */ }
     }
     if (instructions?.trim()) system.push({ role: 'system', content: instructions.trim() });
+    // An agent reads its saved file on every turn, like a skill, and can limit
+    // the tools offered and override the model.
+    const agentRef = convsRef.current.find((c) => c.id === convId)?.agent;
+    let agentTools: string[] | null = null;
+    let agentModel = '';
+    if (agentRef) {
+      const saved = (await loadAgents()).find((a) => a.id === agentRef.id);
+      if (saved) {
+        if (saved.instructions.trim()) system.push({ role: 'system', content: saved.instructions.trim() });
+        if (saved.tools.length) agentTools = saved.tools;
+        if (saved.model.trim()) agentModel = saved.model.trim();
+      }
+    }
     const lastUser = [...history].reverse().find((m) => m.role === 'user');
     const query = msgText(lastUser?.content);
     let live = '';
@@ -388,7 +413,7 @@ export default function ChatModule() {
     // The results are already in the request, so no tool is offered this turn:
     // measured on llama3.2, offering it made the model write a tool call out as
     // plain text half the time, which the user then saw as the reply.
-    const tools = live ? undefined : TOOLS;
+    const tools = live ? undefined : agentTools ? TOOLS.filter((t) => agentTools!.includes(t.function.name)) : TOOLS;
 
     const runTurns = async (base: ChatMessage[]) => {
       const working: any[] = [...base];
@@ -397,7 +422,7 @@ export default function ChatModule() {
         if (ctrl.signal.aborted) break;
         let finalMsg: any = null;
         acc = '';
-        for await (const ev of streamChatWithTools(settings.baseUrl, settings.apiKey, settings.model, working, tools, ctrl.signal, (u) => {
+        for await (const ev of streamChatWithTools(settings.baseUrl, settings.apiKey, agentModel || settings.model, working, tools, ctrl.signal, (u) => {
           recordUsage(u.prompt_tokens ?? 0, u.completion_tokens ?? 0);
         })) {
           if (ev.type === 'delta') {
@@ -708,6 +733,12 @@ export default function ChatModule() {
           <div className="row" style={{ marginBottom: 8, gap: 8 }}>
             <span className="badge">Skill: {active.skill.title}</span>
             <button className="btn" style={{ padding: '2px 8px' }} onClick={() => updateConv(active.id, { skill: undefined })}>Remove</button>
+          </div>
+        )}
+        {active?.agent && (
+          <div className="row" style={{ marginBottom: 8, gap: 8 }}>
+            <span className="badge">Agent: {active.agent.name}</span>
+            <button className="btn" style={{ padding: '2px 8px' }} onClick={() => updateConv(active.id, { agent: undefined })}>Remove</button>
           </div>
         )}
         {active && (

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSettings } from './store';
-import { MessageSquare, Notebook, Calendar, Code2, Zap, Settings, ListTodo, Search, Sparkles } from 'lucide-react';
+import { MessageSquare, Notebook, Calendar, Code2, Zap, Settings, ListTodo, Search, Sparkles, Bot } from 'lucide-react';
 import { startReminders } from './lib/reminders';
 import { startScheduler } from './lib/scheduler';
 import { startKnowledgeAutoSync } from './lib/knowledge';
@@ -9,6 +9,7 @@ import logo from './assets/skycomtec-logo.webp';
 // Lazy modules keep the initial bundle small (Monaco is only fetched for Code).
 const ChatModule = React.lazy(() => import('./modules/Chat'));
 const SkillsModule = React.lazy(() => import('./modules/Skills'));
+const AgentsModule = React.lazy(() => import('./modules/Agents'));
 const NotesModule = React.lazy(() => import('./modules/Notes'));
 const CalendarModule = React.lazy(() => import('./modules/Calendar'));
 const CodeModule = React.lazy(() => import('./modules/Code'));
@@ -19,6 +20,7 @@ const SettingsModule = React.lazy(() => import('./modules/Settings'));
 const NAV = [
   { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'skills', label: 'Skills', icon: Sparkles },
+  { id: 'agents', label: 'Agents', icon: Bot },
   { id: 'notes', label: 'Notes', icon: Notebook },
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'code', label: 'Code', icon: Code2 },
@@ -167,6 +169,7 @@ export default function App() {
           <React.Suspense fallback={<div className="empty">Loading…</div>}>
             {view === 'chat' && <ChatModule />}
             {view === 'skills' && <SkillsModule onOpenChat={() => setView('chat')} />}
+            {view === 'agents' && <AgentsModule onOpenChat={() => setView('chat')} />}
             {view === 'notes' && <NotesModule />}
             {view === 'calendar' && <CalendarModule />}
             {view === 'code' && <CodeModule />}
